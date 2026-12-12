@@ -95,7 +95,12 @@ First-party usage analytics use a random pseudonymous identifier to count instal
 
 ## Screenshot / Screenshots
 
-Le immagini dell’app e di Android Auto saranno aggiunte con schermate reali e prive di dati personali. / Real app and Android Auto screenshots will be added when available, with personal data removed.
+<div align="center">
+  <img src="docs/images/diagnostica-2.2.1.webp" alt="Real Android OBD diagnostics screen, version 2.2.1" width="280">
+  <p><em>Diagnostica OBD · schermata reale v2.2.1, ritagliata per privacy / real earlier-version screenshot, cropped for privacy</em></p>
+</div>
+
+Screenshot Android Auto e dashboard aggiornate: da aggiungere dopo il collaudo. / Android Auto and current dashboard screenshots: pending field testing.
 
 ## Sviluppo / Development
 
