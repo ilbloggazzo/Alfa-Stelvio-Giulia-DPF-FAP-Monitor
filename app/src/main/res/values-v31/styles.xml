@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="StelvioDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#EF454D</item>
+        <item name="android:windowBackground">#111113</item>
+        <item name="android:statusBarColor">#111113</item>
+        <item name="android:navigationBarColor">#111113</item>
+        <item name="android:windowSplashScreenBackground">#111113</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_dpf</item>
+    </style>
+    <style name="StelvioLight" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#B71C2E</item>
+        <item name="android:windowBackground">#F7F3F4</item>
+        <item name="android:statusBarColor">#F7F3F4</item>
+        <item name="android:navigationBarColor">#F7F3F4</item>
+        <item name="android:windowSplashScreenBackground">#111113</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_dpf</item>
+    </style>
+</resources>

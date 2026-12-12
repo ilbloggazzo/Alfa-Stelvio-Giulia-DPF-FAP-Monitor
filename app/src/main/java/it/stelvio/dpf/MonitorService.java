@@ -1,0 +1,312 @@
+package it.stelvio.dpf;
+import android.app.*;
+import android.bluetooth.*;
+import android.bluetooth.le.*;
+import android.content.*;
+import android.os.*;
+import androidx.car.app.connection.CarConnection;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.Observer;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.text.DateFormat;
+import java.util.*;
+import java.util.concurrent.*;
+
+public class MonitorService extends Service {
+    static final String PREF="monitor", STOP="it.stelvio.dpf.STOP";
+    
+    static volatile boolean alive=false;
+    private volatile boolean running=false;
+    private volatile String origin="Riavvio servizio";
+    private volatile ElmTransport socket;
+    private Thread worker;
+    private volatile long commandSince=0;
+    private volatile ElmTransport commandSocket;
+    private long lastFailureNotice=0;
+    private synchronized void logAlert(String title,String detail){String row=ConnectionLog.date(System.currentTimeMillis())+" · "+title+" · "+detail;prefs.edit().putString("alert_log",AlertEvents.append(prefs.getString("alert_log",""),row,80)).apply();}
+    private String lastMonitorBody="";
+    private final Runnable watchdog=new Runnable(){public void run(){if(!running)return;ElmTransport stuck=commandSocket;if(stuck!=null&&ProStats.stalled(commandSince,SystemClock.elapsedRealtime())){ConnectionLog.add(prefs,"Watchdog: chiusura trasporto bloccato");stuck.close();}refreshMonitorNotice();main.postDelayed(this,5000);}};
+    
+    private PowerManager.WakeLock wake;
+    private SharedPreferences prefs;
+    private NotificationManager nm;
+    private AlertOutput outputs;
+    private LiveData<Integer> carType; private Observer<Integer> carObserver;
+    private final Object retryLock=new Object(); private boolean retryNow;
+    private final Regen regen=new Regen();
+    private final CycleStats cycle=new CycleStats();
+    private final Handler main=new Handler(Looper.getMainLooper());
+    @Override public void onCreate(){super.onCreate();prefs=getSharedPreferences(PREF,0);nm=getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("monitor","Monitoraggio OBD",NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel("connection_info","Connessione automatica Vgate",NotificationManager.IMPORTANCE_DEFAULT));
+        AlertChannel.ensure(nm);outputs=new AlertOutput(this);
+        carType=new CarConnection(this).getType();carObserver=type->{boolean projected=type!=null&&type==CarConnection.CONNECTION_TYPE_PROJECTION;boolean before=prefs.getBoolean("car_projected",false);prefs.edit().putBoolean("car_projected",projected).apply();if(projected&&!before&&prefs.getBoolean("auto",false)){synchronized(retryLock){retryNow=true;retryLock.notifyAll();}}};
+        carType.observeForever(carObserver);
+        wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"stelvio:monitor");wake.setReferenceCounted(false);
+    }
+    private Notification notification(String channel,String title,String body,boolean ongoing){
+        PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b=new Notification.Builder(this,channel).setSmallIcon(R.drawable.ic_dpf).setContentTitle(AppLanguage.tr(prefs,NoticeText.title(title))).setContentText(AppLanguage.tr(prefs,NoticeText.body(title,body))).setStyle(new Notification.BigTextStyle().bigText(AppLanguage.tr(prefs,NoticeText.body(title,body)))).setContentIntent(open).setOngoing(ongoing).setOnlyAlertOnce(ongoing);
+        if(ongoing){PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,MonitorService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE);b.addAction(new Notification.Action.Builder(null,"Interrompi",stop).build());}else b.setAutoCancel(true);
+        return b.build();
+    }
+    @Override public int onStartCommand(Intent intent,int flags,int id){
+        if(intent!=null && STOP.equals(intent.getAction())){prefs.edit().putBoolean("auto",false).putBoolean("armed",false).apply();running=false;close();stopSelf();return START_NOT_STICKY;}
+        if(running){if(intent!=null&&"Presenza Vgate".equals(intent.getStringExtra("origin"))){synchronized(retryLock){retryNow=true;retryLock.notifyAll();}}return START_STICKY;}
+        origin=intent==null?"Riavvio servizio":intent.getStringExtra("origin");if(origin==null)origin="Avvio servizio";
+        String addr=prefs.getString("address","");if(addr.isEmpty()||!prefs.getBoolean("armed",false)){stopSelf();return START_NOT_STICKY;}
+        startForeground(1,notification("monitor","Connessione OBD","Connessione all’interfaccia OBD in corso.",true));running=true;alive=true;prefs.edit().remove("dtc_request").putBoolean("dtc_busy",false).putString("dtc_status","Nessuna operazione in corso · avvia una nuova scansione").remove("session_summary").putInt("quality_good",0).putInt("quality_bad",0).apply();ConnectionLog.add(prefs,"Servizio avviato: "+origin);status("Connessione in corso",false);
+        worker=new Thread(()->loop(addr),"elm-worker");worker.start();main.postDelayed(watchdog,5000);return START_STICKY;
+    }
+    private void status(String s,boolean connected){status(s,connected,false);}
+    private void status(String s,boolean connected,boolean keepDiagnosticLink){if(!running)return;SharedPreferences.Editor ed=prefs.edit().putString("status",s).putBoolean("running",true).putBoolean("connected",connected).putLong("heartbeat",System.currentTimeMillis());if(!connected)ed.remove("updated").remove("metrics_updated").remove("pressure_updated").remove("km_time").remove("clog_updated").remove("volts_time").remove("soc_time").putBoolean("adblue_live",false).remove("rpm_time").remove("coolant_time");ed.apply();if(!connected){if(!keepDiagnosticLink)resetDiagnosticLink();DpfWidget.update(this);}refreshMonitorNotice();}
+    private synchronized void refreshMonitorNotice(){
+        if(!running)return;
+        CarDashboard dash=new CarDashboard(prefs.getAll(),alive,System.currentTimeMillis());
+        String title=NoticeText.monitorTitle(dash.state);
+        String body=dash.state==CarDashboard.State.WAITING?NoticeText.waitingBody(prefs.getString("status",dash.status()),prefs.getBoolean("connected",false)):"FAP: "+dash.clog+" · Avanzamento: "+dash.progress+"\nTemperatura: "+dash.temp+(dash.state==CarDashboard.State.REGEN?" · Durata: "+dash.duration:"");
+        String noticeKey=title+"\n"+body;
+        if(!noticeKey.equals(lastMonitorBody)){lastMonitorBody=noticeKey;nm.notify(1,notification("monitor",title,body,true));}
+    }
+    private void close(){ElmTransport x=socket;socket=null;if(x!=null)x.close();}
+    private void sleep(long ms)throws InterruptedException{Thread.sleep(ms);}
+    private String cmd(ElmTransport s,String c)throws Exception{commandSocket=s;commandSince=SystemClock.elapsedRealtime();try{return s.command(c);}finally{commandSince=0;commandSocket=null;}}
+    private void init(ElmTransport s)throws Exception{
+        MonitorProtocol.initialize(command->cmd(s,command),()->sleep(300));
+    }
+    private double read(ElmTransport s,String pid,int n,double factor,double offset)throws Exception{return Decoder.read(cmd(s,pid),pid,n,factor,offset);}
+    private void loop(String addr){
+        while(running){
+            String classicPhase=""; boolean seenAdapter=false; int good=0,bad=0; boolean lowVoltage=false; int lowCount=0; boolean highAnnounced=false; boolean sessionValid=false; boolean lostWhileRunning=false; boolean lossReported=false; boolean resumeAfterDiagnostic=false;
+            DpfReady dpfReady=new DpfReady(); SessionSummary trip=new SessionSummary(); boolean predictionAnnounced=false;
+            try{
+                status("Connessione ELM327…",false);
+                String mode=prefs.getString("transport","ble"); ElmTransport s;
+                if(AdapterConfig.wifi(mode))s=new StreamElm(this,addr);
+                else {
+                    BluetoothManager bm=getSystemService(BluetoothManager.class);BluetoothAdapter a=bm.getAdapter();if(a==null||!a.isEnabled())throw new IOException("Bluetooth non attivo");
+                    if(!AdapterConfig.classic(mode)&&!present(a,addr)){status("In attesa dell’adattatore BLE · automatico",false);throw new IOException("Adattatore BLE non rilevato");}
+                    if(AdapterConfig.classic(mode)){
+                        classicPhase="Collegamento Bluetooth SPP";
+                        try{a.cancelDiscovery();}catch(SecurityException ignored){}
+                        s=new StreamElm(a.getRemoteDevice(addr),message->ConnectionLog.add(prefs,message));
+                    }else s=new BleElm(this,a.getRemoteDevice(addr));
+                }
+                seenAdapter=true;socket=s;if(!running){close();break;}
+                s.connect();
+                wake.acquire(120000);if(!classicPhase.isEmpty()){classicPhase="Inizializzazione ELM327";ConnectionLog.add(prefs,"SPP: avvio inizializzazione ELM327");}init(s);if(!classicPhase.isEmpty()){classicPhase="Lettura ECU/FAP";ConnectionLog.add(prefs,"SPP: inizializzazione ELM327 riuscita; lettura ECU");}regen.gap();prefs.edit().putLong("dtc_link_session",System.currentTimeMillis()).remove("dtc_link_time").putBoolean("dtc_fap_active",false).apply();int missing=0;int sample=0;int extraIndex=0;PollSchedule poll=new PollSchedule();long lastAdblueAttempt=-300000L;boolean adblueDirect=false;
+                double clog=Double.NaN,temp=Double.NaN,km=Double.NaN,pressure=Double.NaN;
+                while(running){
+                    int[] intervals=PollSchedule.values(prefs.getAll());poll.configure(intervals);
+                    if(!wake.isHeld())wake.acquire(120000);
+                    double progress=read(s,"22380B",2,100.0/65535,0);
+                    if(!Double.isFinite(progress)||progress<0||progress>100){bad++;prefs.edit().putInt("quality_good",good).putInt("quality_bad",bad).apply();CycleStats.Entry interrupted=cycle.finish(false,System.currentTimeMillis());saveCycle(interrupted);if(interrupted!=null&&!lossReported&&prefs.getBoolean("alert_interrupted",prefs.getBoolean("loss_alert",true))){lossReported=true;alert("Possibile rigenerazione interrotta","Dati FAP non disponibili; esito del ciclo sconosciuto.");}regen.gap();clog=Double.NaN;temp=Double.NaN;km=Double.NaN;pressure=Double.NaN;sample=0;poll.reset();status("Centralina: dato rigenerazione non disponibile",false,true);
+                        // Diagnostics can remain usable with ignition on and engine off even when the proprietary FAP PID is absent.
+                        boolean diagnosticReply=false;
+                        if(MainActivity.diagnosticsVisible){
+                            double diagnosticRpm=ExtraSensors.mode01(cmd(s,"010C"),"0C",2,.25,0);
+                            diagnosticReply=diagnosticRpm==0.0;
+                            if(Double.isNaN(diagnosticRpm))diagnosticReply=DtcDiagnostics.functionalEngineStopped(command->cmd(s,command));
+                            if(diagnosticReply){markDiagnosticLink(false);if(prefs.getLong("dtc_request",0)>0){resumeAfterDiagnostic=true;handleDiagnostic(s,false);poll.reset();}}
+                        }
+                        if(!diagnosticReply){prefs.edit().remove("dtc_link_time").putBoolean("dtc_can_clear",false).apply();if(++missing>=3)throw new IOException("PID senza risposta");}else missing=0;
+                        sleep(3000);continue;}
+                    missing=0;good++;prefs.edit().putInt("quality_good",good).putInt("quality_bad",bad).apply();long now=System.currentTimeMillis();
+                    if(!sessionValid){sessionValid=true;boolean hidden=!MainActivity.visible;String detail=origin+(hidden?" · interfaccia non visibile":" · interfaccia visibile");SharedPreferences.Editor ed=prefs.edit().putLong("last_connection",now).putString("last_connection_detail",detail);if(hidden)ed.putLong("last_background_connection",now);ed.apply();ConnectionLog.add(prefs,"Prima risposta ECU: "+detail);if(hidden&&prefs.getBoolean("connection_notice",false))nm.notify(77,notification("connection_info","Stelvio DPF connesso","Prima risposta ECU ricevuta in background.",false));}String event=regen.update(progress,now);markDiagnosticLink(regen.confirmed==1||regen.last==1);
+                    if(event.equals("start")||event.equals("detected")){cycle.begin(now,km,event.equals("detected"));cycle.clogStart=Double.NaN; prefs.edit().remove("temp_trace").remove("cycle_initial").remove("cycle_peak").apply();}
+                    if(regen.confirmed==1)cycle.observe(now,Double.NaN);
+                    sample++;
+                    boolean transition=event.equals("start")||event.equals("detected")||event.equals("end");
+                    // Preserve the main loop pause and check progress first. All intervals are minimums, not deadlines.
+                    boolean refreshTemp=poll.due(0,SystemClock.elapsedRealtime())||transition;
+                    boolean refreshPressure=poll.due(6,SystemClock.elapsedRealtime())||transition;
+                    boolean refreshMetrics=refreshTemp||refreshPressure;
+                    boolean refreshDistance=poll.due(1,SystemClock.elapsedRealtime())||transition;
+                    boolean refreshClog=poll.due(7,SystemClock.elapsedRealtime())||transition||!Double.isFinite(clog)||!dpfReady.isAnnounced();
+                    if(refreshClog){poll.mark(7,SystemClock.elapsedRealtime());clog=read(s,"2218E4",2,1000.0/65535,0); }
+                    if(!running)break;
+                    if(resumeAfterDiagnostic&&Double.isFinite(clog)&&clog>=0&&clog<=1000){resumeAfterDiagnostic=false;ConnectionLog.add(prefs,"Dopo diagnosi: letture FAP confermate");}
+                    if(cycle.start!=0&&!event.equals("end")&&!Double.isFinite(cycle.clogStart)&&Double.isFinite(clog))cycle.clogStart=clog;
+                    SharedPreferences.Editor sampleEditor=prefs.edit().putLong("cycle_start",cycle.start).putBoolean("regen_active",regen.confirmed==1).putString("progress",format(progress,"%" )).putString("clog",format(clog,"%" )).putLong("updated",System.currentTimeMillis());if(refreshClog)sampleEditor.putLong("clog_updated",System.currentTimeMillis());sampleEditor.apply();
+                    status(!Double.isFinite(clog)?"ECU collegata · intasamento FAP non disponibile":regen.confirmed==1?"Possibile rigenerazione in corso":regen.confirmed==0?"Monitoraggio attivo · ciclo non rilevato":"Verifica stato in corso",true);
+                    boolean justReady=dpfReady.accept(progress,clog);
+                    if(Double.isFinite(clog)&&clog>=0&&clog<=1000)UsageAnalytics.monitored(this);
+                    if(justReady){trip.begin(now,prefs.getString("model","Stelvio"));}
+                    if(refreshClog&&dpfReady.isAnnounced()&&Double.isFinite(clog)&&clog>=0&&clog<=1000){trip.sample(now,clog,Double.NaN);prefs.edit().putString("session_summary",trip.summary()).apply();}
+                    boolean startAlert=(event.equals("start")||event.equals("detected"))&&prefs.getBoolean("alert_start",true);
+                    boolean endAlert=event.equals("end")&&prefs.getBoolean("alert_end",true);
+                    if(justReady&&!startAlert&&!endAlert)confirmDpf(true);
+                    // Audio output serializes the connection and regeneration alerts; notify immediately.
+                    if(event.equals("start")||event.equals("detected")){
+                        String message=event.equals("start")?"Avvio rilevato dal parametro ECU.":"Rigenerazione probabilmente già in corso.";
+                        alert("Possibile rigenerazione FAP",message);
+                    }
+                    if(event.equals("end")){cycle.clogEnd=clog;alert("Ciclo non più rilevato","Avanzamento tornato inattivo: completamento da verificare.");saveCycle(cycle.finish(true,now));if(trip.start>0)trip.cycles++;}
+                    if(justReady&&(startAlert||endAlert))confirmDpf(true);
+                    if(prefs.getLong("dtc_request",0)>0){resumeAfterDiagnostic=true;handleDiagnostic(s,regen.confirmed==1||regen.last==1);poll.reset();clog=Double.NaN;temp=Double.NaN;km=Double.NaN;pressure=Double.NaN;sample=0;refreshMonitorNotice();DpfWidget.update(this);continue;}
+                    if(refreshTemp&&running){
+                        poll.mark(0,SystemClock.elapsedRealtime());temp=read(s,"2218DE",2,0.02,-40);
+                        if(trip.start>0&&Double.isFinite(temp)){trip.observeTemperature(temp);prefs.edit().putString("session_summary",trip.summary()).apply();}
+                        if(regen.confirmed==1){cycle.observe(System.currentTimeMillis(),temp);if(Double.isFinite(temp)){String trace=prefs.getString("temp_trace","")+temp+",";String[] points=trace.split(",");if(points.length>60)trace=String.join(",",java.util.Arrays.copyOfRange(points,points.length-60,points.length))+",";prefs.edit().putString("temp_trace",trace).apply();}}
+                        prefs.edit().putString("cycle_initial",format(cycle.clogStart,"%")).putString("cycle_peak",format(cycle.peak,"°C")).apply();
+                        if(running)prefs.edit().putString("temp",format(temp,"°C")).putLong("metrics_updated",System.currentTimeMillis()).apply();
+                    }
+                    if(refreshPressure&&running){poll.mark(6,SystemClock.elapsedRealtime());pressure=read(s,"2218E2",2,1,0);if(Double.isFinite(pressure))pressure=((int)pressure)&255;if(running)prefs.edit().putString("pressure",format(pressure,"mbar")).putLong("pressure_updated",System.currentTimeMillis()).apply();
+                    }
+                    if(refreshDistance&&running){poll.mark(1,SystemClock.elapsedRealtime());km=read(s,"223807",3,0.1,0);prefs.edit().putString("km",format(km,"km")).putLong("km_time",System.currentTimeMillis()).apply();}
+                    if(running&&dpfReady.isAnnounced()&&regen.confirmed==0&&event.equals("idle")&&sample>=2&&prefs.getBoolean("adblue_read",true)&&SystemClock.elapsedRealtime()-lastAdblueAttempt>=intervals[6]){
+                        // Standard 01 85; only when idle, in place of an optional sensor slot. Restore FAP configuration.
+                        lastAdblueAttempt=SystemClock.elapsedRealtime();
+                        String tankProfile=ExtraSensors.tankProfile(prefs.getAll());
+                        StringBuilder adblueTrace=new StringBuilder();
+                        double level=Double.NaN;
+                        try {
+                            level=AdblueQuery.read(command->cmd(s,command),adblueDirect,line->adblueTrace.append(line).append("\n"));
+                            adblueTrace.append(Double.isFinite(level)?"Livello valido: "+level+" %":"Nessun livello valido da ECU 01");
+                        } finally {
+                            long at=System.currentTimeMillis();
+                            SharedPreferences.Editor ed=prefs.edit().putString("adblue_trace",adblueTrace.toString()).putLong("adblue_attempt_time",at);
+                            // Publish the diagnostic and the successful sample together. A failed poll never erases a good sample in this session.
+                            if(running&&Double.isFinite(level)&&tankProfile.equals(ExtraSensors.tankProfile(prefs.getAll())))ed.putString("adblue",String.format(Locale.ITALIAN,"%.2f %%",level)).putLong("adblue_time",at).putString("adblue_profile",tankProfile).putBoolean("adblue_live",true);
+                            else ed.putBoolean("adblue_live",false);
+                            ed.apply();
+                        }
+                        if(!Double.isFinite(level))adblueDirect=!adblueDirect;
+                    }else if(refreshMetrics&&running&&dpfReady.isAnnounced()&&(prefs.getBoolean("extra_sensors",false)||prefs.getBoolean("battery_read",true))){
+                        // At most one extra request per metrics refresh; keep primary FAP requests first.
+                        java.util.ArrayList<Integer> slots=new java.util.ArrayList<>();
+                        if(prefs.getBoolean("battery_read",true)||prefs.getBoolean("extra_sensors",false))slots.add(0);if(prefs.getBoolean("battery_read",true)&&prefs.getBoolean("battery_soc",true))slots.add(3);
+                        if(prefs.getBoolean("extra_sensors",false)){slots.add(1);slots.add(2);}
+                        int index=-1;
+                        for(int k=0;k<slots.size();k++){int candidate=slots.get(extraIndex++%slots.size());if(poll.due(candidate==0?2:candidate==3?3:candidate==1?4:5,SystemClock.elapsedRealtime())){index=candidate;break;}}
+                        if(index>=0){poll.mark(index==0?2:index==3?3:index==1?4:5,SystemClock.elapsedRealtime());String key=index==0?"volts":index==1?"rpm":index==2?"coolant":"soc";String unit=index==0?"V":index==1?"rpm":index==2?"°C":"%";
+                        String reply=cmd(s,index==0?"ATRV":index==1?"010C":index==2?"0105":"2219BD");double val=index==0?ExtraSensors.voltage(reply):index==1?ExtraSensors.mode01(reply,"0C",2,.25,0):index==2?ExtraSensors.mode01(reply,"05",1,1,-40):ExtraSensors.soc(reply);
+                        SharedPreferences.Editor extraEditor=prefs.edit().putString(key,format(val,unit));if(Double.isFinite(val))extraEditor.putLong(key+"_time",System.currentTimeMillis());else extraEditor.remove(key+"_time");extraEditor.apply();
+                        if(index==0&&Double.isFinite(val)){double threshold=prefs.getInt("low_voltage_tenths",115)/10.0;if(val<threshold)lowCount++;else{lowCount=0;if(val>threshold+.5)lowVoltage=false;}if(lowCount>=2&&!lowVoltage&&prefs.getBoolean("low_voltage_alert",false)&&dpfReady.isAnnounced()&&event.equals("idle")){lowVoltage=true;alert("Tensione OBD bassa","Due campioni sotto soglia: verifica la batteria, non è una diagnosi.");}}
+                        }
+                    }
+                    if(Double.isFinite(clog)&&clog<85)highAnnounced=false;
+                    if(dpfReady.isAnnounced()&&!justReady&&!highAnnounced&&regen.confirmed==0&&Double.isFinite(clog)&&clog>=90&&prefs.getBoolean("high_clog_alert",false)&&event.equals("idle")){highAnnounced=true;alert("Intasamento FAP elevato","Soglia informativa 90% del parametro ECU, non una diagnosi.");}
+                    if(event.equals("end"))predictionAnnounced=false;
+                    if(refreshMetrics&&!predictionAnnounced&&!justReady&&event.equals("idle")&&dpfReady.isAnnounced()&&prefs.getBoolean("prediction_alert",false)){
+                        double[] range=ProStats.estimate(prefs.getString(CycleStats.KEY,""),prefs.getLong("profile_since",0),km);
+                        if(range!=null&&range[1]<=30){predictionAnnounced=true;alert("Possibile rigenerazione vicina","Stima empirica: entro circa 30 km. Non è una previsione ECU.");}
+                    }
+                    refreshMonitorNotice();DpfWidget.update(this);sleep(intervals[1]);
+                }
+            }catch(Exception e){if(running&&!classicPhase.isEmpty())ConnectionLog.add(prefs,"SPP: "+classicPhase+" — "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage()));if(running&&seenAdapter&&!dpfReady.isAnnounced()&&prefs.getBoolean("failure_notice",false)&&SystemClock.elapsedRealtime()-lastFailureNotice>120000){lastFailureNotice=SystemClock.elapsedRealtime();alert("Lettura FAP non disponibile","Tentativo di comunicazione OBD non riuscito; nuova ricerca automatica.");}lostWhileRunning=running&&dpfReady.isAnnounced();if(running)status("In attesa: "+(e.getMessage()==null?"connessione non disponibile":e.getMessage()),false);}
+            finally{resetDiagnosticLink();if(trip.start>0){String row=ConnectionLog.date(trip.start)+" · "+trip.summary();prefs.edit().putString("session_history",AlertEvents.append(prefs.getString("session_history",""),row,40)).remove("session_summary").apply();}CycleStats.Entry interrupted=cycle.finish(false,System.currentTimeMillis());saveCycle(interrupted);close();regen.gap();if(wake.isHeld())wake.release();if(sessionValid){prefs.edit().putLong("last_disconnect",System.currentTimeMillis()).apply();ConnectionLog.add(prefs,"Sessione ECU interrotta");}origin="Riconnessione automatica";if(lostWhileRunning&&!lossReported&&(interrupted!=null?prefs.getBoolean("alert_interrupted",prefs.getBoolean("loss_alert",true)):prefs.getBoolean("loss_alert",true)))alert(interrupted!=null?"Possibile rigenerazione interrotta":"Comunicazione centralina interrotta","Può dipendere anche dallo spegnimento dell’auto. Nuovo tentativo automatico.");}
+            // A diagnostic recovery gets one prompt reconnect even in manual monitoring mode.
+            if(running&&!prefs.getBoolean("auto",false)&&!resumeAfterDiagnostic){main.post(()->stopSelf());break;}
+            if(running)try{synchronized(retryLock){if(!retryNow)retryLock.wait(resumeAfterDiagnostic?1500:(prefs.getBoolean("eco_wait",false)?60000:30000));retryNow=false;}}catch(InterruptedException ignored){}
+        }
+    }
+    private void markDiagnosticLink(boolean active){prefs.edit().putLong("dtc_link_time",System.currentTimeMillis()).putBoolean("dtc_fap_active",active).apply();}
+    private void resetDiagnosticLink(){prefs.edit().remove("dtc_link_session").remove("dtc_link_time").remove("dtc_fap_active").putBoolean("dtc_can_clear",false).apply();cancelPendingDiagnostic();}
+    private void cancelPendingDiagnostic(){
+        if(prefs.getLong("dtc_request",0)>0||prefs.getBoolean("dtc_busy",false))prefs.edit().remove("dtc_request").putBoolean("dtc_busy",false).putString("dtc_status","Diagnosi interrotta o annullata; nuova scansione necessaria.").apply();
+    }
+    private void archiveDiagnostic(String report)throws Exception{
+        org.json.JSONArray old;
+        try{old=new org.json.JSONArray(prefs.getString("dtc_history_v2","[]"));}catch(Exception e){old=new org.json.JSONArray();}
+        org.json.JSONArray next=new org.json.JSONArray();next.put(report);for(int i=0;i<Math.min(old.length(),19);i++)next.put(old.getString(i));
+        if(!prefs.edit().putString("dtc_history_v2",next.toString()).commit())throw new IOException("Impossibile salvare il report diagnostico");
+    }
+    private void publishDiagnostic(DtcDiagnostics.Scan scan,String snapshot,String note,String profile,long session)throws Exception{
+        long time=System.currentTimeMillis();String report=ConnectionLog.date(time)+" · "+prefs.getString("model","Stelvio")+"\n"+note+"\n\n"+scan.report()+"\n\n"+snapshot;
+        archiveDiagnostic(report);
+        if(scan.motorStored||scan.motorPending)markDiagnosticLink(false);
+        prefs.edit().putString("dtc_result",report).putString("dtc_rows",String.join("\n\n",scan.rows)).putString("dtc_summary_0",scan.summary(0)).putString("dtc_summary_1",scan.summary(1)).putString("dtc_summary_2",scan.summary(2)).putString("dtc_snapshot",snapshot).putLong("dtc_scan_time",time).putLong("dtc_scan_session",session).putString("dtc_scan_profile",profile).putBoolean("dtc_can_clear",scan.hasClearableMotor()).apply();
+    }
+    private void handleDiagnostic(ElmTransport s,boolean active)throws Exception{
+        long requested=prefs.getLong("dtc_request",0),session=prefs.getLong("dtc_request_session",0),epoch=prefs.getLong("dtc_request_epoch",-1);String profile=prefs.getString("dtc_request_profile",""),kind=prefs.getString("dtc_kind","scan");
+        if(requested<=0)return;
+        prefs.edit().remove("dtc_request").putBoolean("dtc_busy",true).apply();
+        boolean clear="clear".equals(kind);long now=System.currentTimeMillis();
+        java.util.function.BooleanSupplier allowed=()->running&&socket==s&&MainActivity.diagnosticsVisible&&epoch==MainActivity.diagnosticsEpoch&&!active&&session>0&&session==prefs.getLong("dtc_link_session",0)&&profile.equals(ExtraSensors.tankProfile(prefs.getAll()))&&System.currentTimeMillis()>=requested&&System.currentTimeMillis()-requested<90000;
+        boolean attempted=false, diagnosticStarted=false, operationFailed=false;
+        try{
+            if(active||now<requested||now-requested>30000||!allowed.getAsBoolean()){
+                prefs.edit().putString("dtc_status",active?"Richiesta annullata: rigenerazione rilevata. Attendi la fine del ciclo.":"Richiesta annullata: sessione diagnostica cambiata, schermata chiusa o richiesta scaduta. Riprova.").apply();return;
+            }
+            diagnosticStarted=true;
+            DtcDiagnostics.Exchange exchange=command->cmd(s,command);
+            if(clear){
+                // Never let an old scan or a missing optional DTC mode silently disable the UI.
+                // Re-read the current ECU on the same transport, before any erase request.
+                prefs.edit().putBoolean("dtc_can_clear",false).putString("dtc_status","Nuova scansione prima della cancellazione…").apply();
+                DtcDiagnostics.Scan before=DtcDiagnostics.scan(exchange,allowed);
+                String snapshot="Freeze Frame non richiesto: nessun DTC motore confermato/in attesa disponibile.";
+                if(before.hasClearableMotor()&&allowed.getAsBoolean())snapshot=DtcDiagnostics.freeze(exchange,allowed);
+                publishDiagnostic(before,snapshot,"Scansione prima della cancellazione",profile,session);
+                if(!allowed.getAsBoolean()){prefs.edit().putString("dtc_status","Cancellazione non eseguita: sessione cambiata o richiesta scaduta. Nessun comando 04 inviato.").apply();return;}
+                if(!before.hasClearableMotor()){
+                    String why=before.motorStored&&before.motorPending?"Nessun DTC motore cancellabile restituito.":"Nessun DTC motore cancellabile confermato dalle risposte disponibili (scansione parziale o senza risposta motore).";
+                    prefs.edit().putString("dtc_status","Cancellazione non eseguita: "+why+" Consulta il report grezzo. Nessun comando 04 inviato.").apply();return;
+                }
+                archiveDiagnostic("PRIMA DELLA CANCELLAZIONE\n"+prefs.getString("dtc_result",""));
+                prefs.edit().putBoolean("dtc_can_clear",false).putString("dtc_status","Verifica motore spento e velocità zero…").apply();
+                final long clearStart=System.currentTimeMillis();
+                attempted=true;
+                String outcome=DtcDiagnostics.clear(exchange,()->allowed.getAsBoolean()&&System.currentTimeMillis()>=clearStart&&System.currentTimeMillis()-clearStart<30000,mark->{if(!prefs.edit().putString("dtc_status",mark).commit())throw new IllegalStateException("Registro non salvato; comando non inviato");});
+                archiveDiagnostic(ConnectionLog.date(System.currentTimeMillis())+" · "+outcome);
+                prefs.edit().putString("dtc_status",outcome).putString("dtc_result",prefs.getString("dtc_result","")+"\n\nEsito cancellazione:\n"+outcome).apply();
+                if(!allowed.getAsBoolean()||outcome.startsWith("Cancellazione non eseguita"))return;
+                DtcDiagnostics.Scan after=DtcDiagnostics.scan(exchange,allowed);
+                String verified=after.motorStored&&after.motorPending?(after.motorClearable==0?"Verifica: nessun DTC motore confermato/in attesa restituito; i permanenti possono restare.":"Verifica: restano "+after.motorClearable+" occorrenze motore confermate/in attesa."):"Verifica motore incompleta: impossibile confermare lo stato dei guasti.";
+                verified+="\nECU OBD-II rispondenti: confermati "+after.summary(0)+", in attesa "+after.summary(1)+", permanenti "+after.summary(2)+".";
+                publishDiagnostic(after,"Freeze Frame successivo non richiesto.",outcome+"\n"+verified,profile,session);
+                prefs.edit().putString("dtc_status",outcome+"\n"+verified).apply();
+            }else{
+                prefs.edit().putString("dtc_status","Scansione OBD in corso · attendi su questa schermata…").apply();
+                DtcDiagnostics.Scan scan=DtcDiagnostics.scan(exchange,allowed);
+                String snapshot="Freeze Frame non richiesto: nessun DTC motore confermato/in attesa disponibile.";
+                if(scan.motorClearable>0&&allowed.getAsBoolean()){
+                    try{snapshot=DtcDiagnostics.freeze(exchange,allowed);}
+                    catch(Exception failure){publishDiagnostic(scan,"Freeze Frame non acquisito: comunicazione interrotta.","Scansione DTC prima dell'interruzione",profile,session);throw failure;}
+                }else if(scan.motorClearable>0){snapshot="Freeze Frame non acquisito: richiesta scaduta o schermata chiusa.";}
+                publishDiagnostic(scan,snapshot,"Scansione OBD",profile,session);
+                prefs.edit().putString("dtc_status","Scansione terminata · consulta i risultati (solo ECU rispondenti).").apply();
+            }
+        }catch(DtcDiagnostics.Cancelled e){
+            prefs.edit().putBoolean("dtc_can_clear",false).putString("dtc_status",attempted?"Verifica cancellazione interrotta; consulta lo storico e ripeti la sola scansione.":"Diagnosi annullata; monitoraggio FAP ripristinato.").apply();
+        }catch(Exception e){
+            operationFailed=true;
+            prefs.edit().putBoolean("dtc_can_clear",false).putString("dtc_status",(attempted?"Operazione di cancellazione non confermata; nessun tentativo automatico. ":"Diagnosi interrotta; ")+"esegui una nuova scansione. "+e.getClass().getSimpleName()).apply();
+            throw e; // if the adapter did not restore its previous state, force normal reconnect
+        }finally{
+            try{
+                if(diagnosticStarted&&running&&socket==s){
+                    if(!operationFailed){
+                        status("Ripristino monitoraggio FAP…",false,true);
+                        ConnectionLog.add(prefs,"Dopo diagnosi: reinizializzazione ELM327");
+                        try{init(s);ConnectionLog.add(prefs,"Dopo diagnosi: configurazione FAP ripristinata; attesa letture");}
+                        catch(Exception e){ConnectionLog.add(prefs,"Dopo diagnosi: ripristino non riuscito; nuova connessione automatica");throw e;}
+                    }else{ConnectionLog.add(prefs,"Dopo diagnosi: errore comunicazione; nuova connessione automatica");}
+                }
+            }finally{prefs.edit().putBoolean("dtc_busy",false).apply();}
+        }
+    }
+    private boolean present(BluetoothAdapter a,String addr)throws Exception{
+        BluetoothLeScanner scanner=a.getBluetoothLeScanner();if(scanner==null)return false;
+        CountDownLatch found=new CountDownLatch(1);ScanCallback cb=new ScanCallback(){@Override public void onScanResult(int t,ScanResult r){found.countDown();}};
+        try{scanner.startScan(Collections.singletonList(new ScanFilter.Builder().setDeviceAddress(addr).build()),new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build(),cb);return found.await(15,TimeUnit.SECONDS);}finally{try{scanner.stopScan(cb);}catch(Exception ignored){}}
+    }
+    private static String format(double v,String unit){return Double.isFinite(v)?String.format(Locale.ITALIAN,"%.1f %s",v,unit):"—";}
+    private void confirmDpf(boolean allowVoice){
+        if(!running)return;
+        long now=System.currentTimeMillis();boolean hidden=!MainActivity.visible;
+        SharedPreferences.Editor ed=prefs.edit().putLong("last_dpf_ready",now).putString("last_dpf_ready_detail",hidden?"Interfaccia non visibile":"Interfaccia visibile");
+        if(hidden)ed.putLong("last_dpf_ready_background",now);
+        ed.apply();ConnectionLog.add(prefs,"Lettura FAP confermata: "+(hidden?"app non visibile":"app visibile"));
+        if(!prefs.getBoolean("dpf_connection_sound",true)){logAlert("Lettura FAP confermata","Avviso disattivato");return;}
+        logAlert("Lettura FAP confermata","Notifica e audio richiesti");
+        nm.notify(78,notification(AlertChannel.ID,"Monitoraggio FAP attivo","Centralina raggiungibile: intasamento e avanzamento FAP ricevuti.",false));
+        main.post(()->{if(running&&outputs!=null)outputs.playConnection(allowVoice&&prefs.getBoolean("connection_voice",true)&&prefs.getBoolean("voice",true),result->{prefs.edit().putString("dpf_connection_audio_result",result).apply();logAlert("Lettura FAP confermata",result);});});
+    }
+    private void alert(String title,String message){if(!running)return;String key=AlertEvents.key(title);if(!key.isEmpty()&&!prefs.getBoolean(key,true)){logAlert(title,"Avviso disattivato");return;}logAlert(title,"Notifica / avvisi richiesti");boolean vibration=prefs.getBoolean("vibrate",true),direct=prefs.getBoolean("vibration_direct",false)||prefs.getBoolean("priority_vibration",true);if(AlertEvents.disconnectOnly(title)){nm.notify(2,notification(vibration&&!direct?AlertChannel.EXIT_HAPTIC:AlertChannel.ID,title,message,false));if(vibration&&direct)main.post(()->{if(running&&outputs!=null){String result=outputs.playDisconnectVibration();prefs.edit().putString("audio_result",result).apply();logAlert(title,result);}});else logAlert(title,vibration?"Doppia vibrazione nativa richiesta, nessun audio.":"Vibrazione disattivata, nessun audio.");return;}nm.notify(2,notification(AlertChannel.select(vibration,direct),title,message,false));main.post(()->{if(running&&outputs!=null)outputs.play(title,prefs.getBoolean("sound",true),prefs.getBoolean("voice",true),vibration&&direct,result->{prefs.edit().putString("audio_result",result).apply();logAlert(title,result);});});}
+    private void saveCycle(CycleStats.Entry entry){if(entry==null)return;String line=DateFormat.getDateTimeInstance().format(new Date(entry.end))+" · "+(entry.seconds()/60)+" min "+(entry.seconds()%60)+" s · "+(entry.outcome.equals("end")?"fine osservata, non confermata":"possibile interruzione / dati persi")+(entry.partial?" · inizio non osservato":"")+(Double.isFinite(entry.peak)?" · max "+format(entry.peak,"°C"):"")+(Double.isFinite(entry.clogStart)?" · primo intasamento "+format(entry.clogStart,"%"):"")+(Double.isFinite(entry.clogEnd)?" · ultimo intasamento "+format(entry.clogEnd,"%"):"");String old=prefs.getString("history","");String[] lines=(line+"\n"+old).split("\n");StringBuilder b=new StringBuilder();for(int i=0;i<Math.min(50,lines.length);i++)b.append(lines[i]).append('\n');prefs.edit().putString("history",b.toString()).putString(CycleStats.KEY,CycleStats.append(prefs.getString(CycleStats.KEY,""),entry)).apply();}
+    @Override public IBinder onBind(Intent i){return null;}
+    @Override public void onDestroy(){running=false;alive=false;resetDiagnosticLink();main.removeCallbacks(watchdog);ConnectionLog.add(prefs,"Servizio arrestato");close();if(worker!=null)worker.interrupt();if(wake!=null&&wake.isHeld())wake.release();if(carType!=null&&carObserver!=null)carType.removeObserver(carObserver);if(outputs!=null){outputs.close();outputs=null;}prefs.edit().putBoolean("running",false).putBoolean("connected",false).putBoolean("car_projected",false).putString("status","Monitoraggio arrestato").putBoolean("adblue_live",false).remove("updated").apply();DpfWidget.update(this);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+}

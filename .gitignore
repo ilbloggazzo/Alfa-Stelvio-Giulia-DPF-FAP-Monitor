@@ -31,3 +31,33 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# DPF Monitor - File generati
+FTP_UPLOAD/
+*.aab
+*.zip
+
+# Analytics - Configurazione privata
+PASSWORD_ANALYTICS_PRIVATA.txt
+config.php
+*.sql
+*.sqlite
+*.db
+
+# Credenziali e sicurezza
+.env
+.env.*
+!.env.example
+keystore.properties
+key.properties
+secrets.properties
+ftp.properties
+ftp-config.json
+*.pem
+*.p12
+*.pfx
+
+# File temporanei Windows e macOS
+Thumbs.db
+Desktop.ini
+.DS_Store

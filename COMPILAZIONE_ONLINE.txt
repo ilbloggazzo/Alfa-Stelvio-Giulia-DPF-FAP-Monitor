@@ -1,0 +1,12 @@
+VERSIONE 2.2.6 — Stelvio / Giulia DPF e FAP Monitor
+Vedere README.md per nuovi adattatori, installazione e limiti.
+
+STELVIO / GIULIA DPF FAP MONITOR 2.2.6 - Compilazione online (solo installazioni nuove, firma diversa)
+
+1. Accedi a https://github.com/new e crea un repository privato con nome stelvio-dpf-monitor, inizializzato con README.
+2. Estrai questo ZIP. Il link PayPal è già configurato. Carica nel repository i file e cartelle del progetto, non lo ZIP (Add file > Upload files). Verifica che app, tests, build.gradle e settings.gradle siano nella radice.
+3. Verifica che esista anche il file .github/workflows/build-apk.yml. Se non e' stato caricato, crea un nuovo file nel repository con questo percorso esatto e incolla il contenuto del file incluso nello ZIP.
+4. Apri Actions, seleziona Compila APK Stelvio DPF e, se necessario, Run workflow. Se il push ha gia' avviato un build, apri quello.
+5. Dopo un build riuscito, scarica l'artifact Stelvio_Giulia_DPF_FAP_Monitor_2.2.6 e estrai il file APK. Installa sul telefono autorizzando l'installazione da quella fonte.
+
+Il workflow non e' stato eseguito qui, quindi la compilazione non e' verificata. L'APK debug e' firmato automaticamente dal sistema di build; build futuri su runner diversi possono avere chiavi differenti e richiedere la disinstallazione del precedente APK (perdita dello storico locale). Prototipo da provare a veicolo fermo, non testato sulla centralina reale. Leggere README.md.

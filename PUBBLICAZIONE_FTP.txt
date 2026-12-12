@@ -1,0 +1,17 @@
+STELVIO / GIULIA DPF e FAP MONITOR — Pubblicazione 2.2.6
+
+URL fisso: https://www.brunoriservice.it/dpf-monitor/version.json
+
+1. Compila sul PC originale con COMPILA_APK.bat. Usa la stessa chiave APK di sempre. Non pubblicare build da GitHub con firma diversa.
+2. Dopo compilazione e verifica firma, lo script crea FTP_UPLOAD con il nuovo APK e version.json (versionCode, versionName, nome APK, SHA-256, dimensione in byte, novità). Non è necessario editarlo manualmente.
+3. Sul tuo hosting crea dpf-monitor nella radice pubblica del sito www.brunoriservice.it (il percorso FTP effettivo dipende dall'hosting). Usa SFTP/FTPS se supportato. Carica PRIMA l'APK; quando il trasferimento è finito carica version.json, preferibilmente con rinomina atomica da file temporaneo. Mantieni i precedenti APK finché necessari. Non pubblicare chiavi, sorgenti o credenziali.
+4. Apri da browser https://www.brunoriservice.it/dpf-monitor/version.json e l'URL del file APK indicato. Entrambi devono rispondere direttamente HTTP 200 via HTTPS, senza redirect, login o pagina HTML. Se WordPress/caching intercettano il percorso, configura l'hosting per servire i due file statici. Non disabilitare le verifiche di sicurezza TLS. Evita cache prolungata per version.json.
+5. Lascia la 2.1 (versionCode 38) o una precedente versione compatibile installata sul telefono. Pubblica la 2.2.6-beta (versionCode 46) firmata con la stessa chiave, poi usa Verifica aggiornamenti dalla versione installata.
+6. In Impostazioni -> Aggiornamenti app -> Verifica aggiornamenti. Automatico: un tentativo al massimo ogni 24h quando apri l'app e non sei collegato all'ECU/Android Auto. Nessun download automatico, nessun accesso FTP dal telefono. Per installare occorre autorizzare l'app come fonte e poi confermare nel sistema Android. Se le autorizzazioni non sono concesse, non scarica. Nessun controllo in background, nessuna modifica alle interrogazioni OBD.
+7. Per le prossime release: incrementa versionCode e versionName in app/build.gradle; aggiorna il nome di output nei file Windows e NOVITA_VERSIONE.txt. Lo script ricava il manifest dal vero APK. Carica prima il nuovo file APK e soltanto dopo il nuovo version.json. Non sovrascrivere un APK già pubblicato con contenuto diverso a parità di versioneCode.
+
+La firma APK è verificata dal sistema Android; l'app verifica anche il certificato del pacchetto prima di aprire l'installer. Conserva una copia privata della chiave originale. Il debug keystore esistente è mantenuto per compatibilità; prima di una distribuzione ampia valuta una strategia di firma di produzione e migrazione senza perdere gli utenti già installati. L’utente ha confermato il collaudo HTTPS dalla 1.9 alla 1.9.1; la 2.2.6 resta da collaudare.
+
+Prima di pubblicare 2.2.6: installare il pacchetto FTP Analytics separato seguendo INSTALLAZIONE.txt. Non inserire i file analytics o la password privata nella cartella FTP_UPLOAD generata dallo script.
+
+Per le statistiche predefinite, verificare l’esenzione analytics e la base giuridica, aggiornare privacy.php e admin.php dal pacchetto PHP 7.4 (non sovrascrivere config.php), poi collaudare informativa, invio e disattivazione.
