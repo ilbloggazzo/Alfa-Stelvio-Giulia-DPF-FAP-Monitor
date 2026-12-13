@@ -21,18 +21,19 @@ jobs:
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Verifica decoder
         run: |
-          javac -d /tmp/stelvio-test app/src/main/java/it/stelvio/dpf/{BatteryLevel,NoticeText,Decoder,Regen,DpfReady,CarReading,CycleStats,AdapterConfig,ExtraSensors,ProStats,CarDashboard,SupportMail,AlertEvents,SessionSummary,DonationPolicy,AdblueQuery,PollSchedule,UpdatePolicy,DtcDiagnostics,DiagnosticGate}.java tests/Smoke.java tests/DtcSmoke.java
+          javac -d /tmp/stelvio-test app/src/main/java/it/stelvio/dpf/{BatteryLevel,NoticeText,Decoder,Regen,DpfReady,CarReading,CycleStats,AdapterConfig,ExtraSensors,ProStats,CarDashboard,SupportMail,AlertEvents,SessionSummary,DonationPolicy,AdblueQuery,PollSchedule,UpdatePolicy,DtcDiagnostics,DiagnosticGate,OilProbe}.java tests/Smoke.java tests/DtcSmoke.java tests/OilSmoke.java
           java -cp /tmp/stelvio-test it.stelvio.dpf.Smoke
           java -cp /tmp/stelvio-test it.stelvio.dpf.DtcSmoke
+          java -cp /tmp/stelvio-test it.stelvio.dpf.OilSmoke
       - name: Compila e firma APK debug
         run: gradle --no-daemon assembleDebug
       - name: Verifica firma e prepara APK
         run: |
           mkdir -p output
-          cp app/build/outputs/apk/debug/app-debug.apk output/Stelvio_Giulia_DPF_FAP_Monitor_2.2.5.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose output/Stelvio_Giulia_DPF_FAP_Monitor_2.2.5.apk
+          cp app/build/outputs/apk/debug/app-debug.apk output/Stelvio_Giulia_DPF_FAP_Monitor_2.2.7-beta-Oil.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose output/Stelvio_Giulia_DPF_FAP_Monitor_2.2.7-beta-Oil.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Stelvio_Giulia_DPF_FAP_Monitor_2.2.5
-          path: output/Stelvio_Giulia_DPF_FAP_Monitor_2.2.5.apk
+          name: Stelvio_Giulia_DPF_FAP_Monitor_2.2.7-beta-Oil
+          path: output/Stelvio_Giulia_DPF_FAP_Monitor_2.2.7-beta-Oil.apk
           if-no-files-found: error

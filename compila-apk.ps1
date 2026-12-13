@@ -53,18 +53,12 @@ try {
     Write-Host 'Compilazione APK debug...'
     & $gradle --no-daemon "-PexistingDebugKey=$key" assembleDebug
     if ($LASTEXITCODE -ne 0) { throw 'Gradle ha restituito un errore.' }
-    $apk = Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.6.apk'
+    $apk = Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.7-beta-Oil.apk'
     Copy-Item 'app\build\outputs\apk\debug\app-debug.apk' $apk -Force
     & (Join-Path $sdk 'build-tools\35.0.0\apksigner.bat') verify --verbose --print-certs $apk
     if ($LASTEXITCODE -ne 0) { Remove-Item $apk; throw 'Firma APK non valida.' }
     Write-Host "APK compilato e firmato: $apk" -ForegroundColor Green
-    try {
-        & (Join-Path $PSScriptRoot 'prepara-ftp.ps1') -ApkPath $apk -SdkPath $sdk
-    } catch {
-        Write-Host "APK valido, ma preparazione FTP non riuscita: $($_.Exception.Message)" -ForegroundColor Yellow
-        Write-Host 'Per riprovare senza ricompilare, avvia PREPARA_FTP.bat.'
-        exit 2
-    }
+    Write-Host 'Build sperimentale locale: nessun pacchetto FTP generato.' -ForegroundColor Yellow
     Write-Host "APK creato: $apk" -ForegroundColor Green
     exit 0
 } catch {

@@ -1,0 +1,7 @@
+# Oil Monitor — 2.2.7-beta (47)
+
+Solo collaudo, non pubblicare l'APK o version.json sul server. Compilare sul PC fidato con la chiave originale (STELVIO_DEBUG_KEYSTORE). Il ramo non modifica main.
+
+Impostazioni > Risparmio e funzioni avanzate > Oil Monitor. Disattivato di default. In Motore compare la scheda con il registro condivisibile. Primo test in sosta; confrontare il log con uno strumento diagnostico indipendente, in sessioni separate. Il DID 22130A usa il già configurato header DA10F1; nessuna modifica ECU. Il formato e la conversione provvisoria (valore a 16 bit * 10.2/255) provengono da una descrizione pubblica non validata sul 2.2 diesel: https://pelican.clutch.engineering/cars/alfa-romeo/giulia/parameters . Risposte non compatibili restano nel log, senza pressione visualizzata. Uno zero candidato non prova l'assenza di pressione. Nessun allarme, nessuna classificazione di normalità e nessuna integrazione Android Auto in questa fase. Non sostituisce le spie originali; se si accende la spia rossa olio, fermarsi in sicurezza e spegnere il motore.
+
+Solo richieste opzionali dopo FAP e AdBlue, durante monitoraggio inattivo, intervalli minimi 15 s o 60 s se non disponibile. Una risposta lenta può ritardare il ciclo; in caso di timeout si applica il recupero del trasporto esistente. Verificare che BLE e SPP, diagnostica e FAP continuino a funzionare. Il registro conserva l'ultimo tentativo sul telefono; nessun invio automatico dei dati olio.
