@@ -100,7 +100,12 @@ First-party usage analytics use a random pseudonymous identifier to count instal
   <p><em>Diagnostica OBD · schermata reale v2.2.1, ritagliata per privacy / real earlier-version screenshot, cropped for privacy</em></p>
 </div>
 
-Screenshot Android Auto e dashboard aggiornate: da aggiungere dopo il collaudo. / Android Auto and current dashboard screenshots: pending field testing.
+<div align="center">
+  <img src="docs/images/android-auto.webp" alt="Real Android Auto dashboard on Alfa Romeo Stelvio showing live DPF monitoring" width="480">
+  <p><em>Android Auto · foto reale sulla Stelvio durante il monitoraggio FAP, ritagliata per privacy / real in-car photo during DPF monitoring, cropped for privacy</em></p>
+</div>
+
+Screenshot aggiornati della dashboard sul telefono: da aggiungere dopo il collaudo. / Updated phone dashboard screenshots: pending field testing.
 
 ## Sviluppo / Development
 
