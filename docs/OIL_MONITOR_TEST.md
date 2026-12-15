@@ -1,7 +1,19 @@
-# 2.2.8-beta (48) — Android Auto / Oil Monitor
+# 2.2.9-beta (49) — Android Auto / Oil CAN
 
-Android Auto: TabTemplate + GridTemplate su host API 6 o superiore; fallback al Pane precedente. Quattro categorie (FAP, Statistiche, Motore, Altro); Errori e Impostazioni rimandano al telefono in sosta. Posizione tab, numero colonne, scroll, colori e modalità affiancata sono decisi dall'host. Nessuna nuova richiesta OBD da Android Auto. Verificare su display reale, anche in modalità Maps.
+Build sperimentale, da installare e collaudare prima della pubblicazione. Conserva la dashboard Android Auto della 2.2.8 (griglia e categorie su host API 6+, fallback su host precedenti). La posizione delle schede, le colonne, colori e scroll sono decisi dall'host.
 
-Oil Monitor: due report 22130A : 7F2231, uno su auto con bypass SGW. La lista comunitaria diesel identifica 22130A come benzina, 22194D come stato pressione olio, 22194F come posizione pompa, non misure in bar: https://github.com/danardi78/Alfaromeo-Giulia-Stelvio-PIDs/blob/main/custompids.csv . 220205 è documentato per il bridge CAN2IP, non come DID ECU nativo: https://www.stage1.hr/can2ip_v2_en.html . Non viene interrogato. Alternare le due richieste in sola lettura dopo FAP/AdBlue, con intervallo minimo 15 s, sospese durante rigenerazione e diagnostica. Mostrare solo codice grezzo con risposta positiva esatta di un byte; nessuna interpretazione, nessun allarme, nessuna misura in bar. Registro ultimi 8 tentativi. Nessuna lettura aggiuntiva quando disattivato. Non sostituisce spie originali; spia rossa olio: fermarsi in sicurezza e spegnere il motore.
+Oil Monitor: la 2.2.7 ha restituito 7F2231 per il DID 22130A anche con bypass SGW. Non si presume che un altro DID diagnostico fornisca bar. Si tenta invece il frame standard CAN 11 bit 0x4B2 (500 kbit/s), in ascolto silenzioso e filtrato, senza trasmettere messaggi CAN di controllo. La formula candidata proviene da implementazioni comunitarie:
+https://github.com/dixtone/GiuliaAndStelvioDPFMonitor/blob/main/src/myApplication.cpp
+https://github.com/danardi78/Alfaromeo-Giulia-Stelvio-PIDs/blob/main/custompids.csv
+https://github.com/gaucho1978/BACCAble/issues/41
 
-Prima di pubblicare: compilare con chiave originale sul PC fidato, provare monitoraggio, Android Auto, riconnessione, controllare firma. FTP_UPLOAD contiene APK e version.json; caricare prima APK poi manifest solo dopo test. GitHub Releases e main restano invariati. Bluetooth Classic ancora da collaudare.
+Il frame deve contenere 8 byte; pressione candidata = ((((byte0 & 1) << 7) | ((byte1 >> 1) & 127)) / 10) bar. Zero non viene presentato come pressione valida perché un segnale non validato può contenere uno zero apparente. Nessun frame, nessuna misura. La compatibilità con un ELM327/Vgate e la corrispondenza con la pressione effettiva non sono dimostrate.
+
+## Collaudo in sosta
+- Attivare Oil Monitor da Impostazioni / Risparmio e funzioni avanzate.
+- Auto ferma all'aperto, freno di stazionamento inserito, monitoraggio FAP connesso, rigenerazione inattiva. In Motore premere Prova pressione CAN e confermare. Non partire durante il test. Il comando 010D deve confermare velocità zero; se non risponde il test viene annullato.
+- Una sola acquisizione passiva breve, nominalmente 700 ms dopo l'invio ATMA; il lettore deve confermare silent mode e filtro. Al termine attende il prompt ELM e ripristina la configurazione FAP. Su errore di trasporto chiude e segue il recupero esistente. Nessun ciclo automatico di scansioni CAN.
+- Consultare il registro, confrontare con strumento diagnostico indipendente, verificare il ripristino delle letture FAP. La visualizzazione di un campione scade dopo 35 s; il registro conserva l'ultimo tentativo. Nessuna soglia, allarme o conferma di normalità.
+- Non usare come dispositivo di sicurezza. Se si accende la spia rossa olio, fermarsi in sicurezza e spegnere il motore.
+
+Compilazione sul PC fidato con chiave originale, smoke test automatico con risposte simulate, APK e pacchetto FTP generati localmente. Prima pubblicare solo dopo verifica sul veicolo; GitHub Releases e server FTP non modificati. Bluetooth Classic ancora da collaudare.
