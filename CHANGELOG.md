@@ -1,3 +1,6 @@
+# 2.2.13-beta — Oil Monitor automatico sperimentale
+- VersionCode 53. Pressione e temperatura automatiche tramite cattura CAN passiva serializzata; intervallo minimo configurabile 5/10/15/30/60 s (default 5), con priorità FAP. Attivazione separata, off di default. Blocco in caso di errori o ripristino lento. Nessuna garanzia di campionamento esatto o continuo. Livello e manutenzione ancora manuali. Non pubblicare prima del collaudo.
+
 # 2.2.12-beta — Restyling Oil Monitor
 - VersionCode 52. Sei riquadri con icone Rosso Alfa, grafici compatti con punto singolo quando disponibile, formattazione km e pulsante test rosso. Nessun dato inventato. Letture, controlli in sosta e monitoraggio FAP invariati rispetto alla 2.2.11.
 

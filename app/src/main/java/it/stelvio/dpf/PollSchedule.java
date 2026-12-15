@@ -21,5 +21,6 @@ final class PollSchedule {
     void configure(int[] v){intervals[0]=v[2];intervals[1]=v[4];intervals[2]=intervals[3]=v[5];intervals[6]=v[3];intervals[7]=v[0];}
     boolean due(int slot,long now){return last[slot]<0||now-last[slot]>=intervals[slot];}
     void mark(int slot,long now){last[slot]=now;}
+    void resetFap(){for(int slot:new int[]{0,1,6,7})last[slot]=-1L;}
     void reset(){java.util.Arrays.fill(last,-1L);}
 }

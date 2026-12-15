@@ -289,7 +289,7 @@ public class MonitorService extends Service {
                                     oilRecoveryPending=true;
                                     OilProbe.capture(command->cmd(s,command),()->{rawCan[0]=listenOilCan(s);return rawCan[0];},()->sleep(300),line->trace.append(line).append('\n'),()->oilAutoAllowed(epoch,profile)&&SystemClock.elapsedRealtime()-started<OilProbe.AUTO_WINDOW_MS);
                                     // Always refresh primary FAP values and require two normal progress samples before the next capture.
-                                    poll.reset();clog=Double.NaN;temp=Double.NaN;km=Double.NaN;pressure=Double.NaN;sample=0;
+                                    poll.resetFap();clog=Double.NaN;temp=Double.NaN;km=Double.NaN;pressure=Double.NaN;sample=0;
                                     OilProbe.CanSample oil=OilProbe.sample(rawCan[0]);
                                     trace.append("Pressione candidata: ").append(OilProbe.formatted(oil.pressure,"bar",1)).append('\n');
                                     trace.append("Temperatura candidata: ").append(OilProbe.formatted(oil.temperature,"°C",0)).append('\n');

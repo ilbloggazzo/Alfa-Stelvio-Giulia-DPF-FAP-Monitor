@@ -15,6 +15,8 @@
 >
 > La 2.2.11 ha ricevuto risposte valide per tutti i parametri olio su Stelvio 2.2 diesel con bypass SGW; la corrispondenza delle misure con uno strumento indipendente e la compatibilità senza bypass restano da verificare. / The 2.2.11 received valid replies for all oil parameters on a Stelvio 2.2 diesel with SGW bypass; measurement accuracy and compatibility without bypass remain to be verified.
 
+> **Branch sperimentale 2.2.13 / Experimental branch:** pressione e temperatura automatiche, intervallo minimo 5–60 s configurabile, off di default. FAP prioritario; verifica della stabilità necessaria. Gli APK pubblicati rimangono quelli precedenti. / Optional automatic oil pressure and temperature, adjustable 5–60 s minimum interval, off by default. DPF priority; testing required. Published APKs remain unchanged.
+
 ## Italiano
 
 Applicazione Android indipendente per monitorare il FAP/DPF di Alfa Romeo Stelvio e Giulia 2.2 diesel attraverso un adattatore OBD compatibile. Nata per avvisare il conducente quando viene rilevata una rigenerazione, anche con l'app non in primo piano. Gratuita e senza pubblicità, con possibilità di sostegno volontario allo sviluppo.
@@ -53,7 +55,7 @@ Applicazione Android indipendente per monitorare il FAP/DPF di Alfa Romeo Stelvi
 
 La lettura riguarda le ECU OBD-II relative alle emissioni che rispondono, non una scansione completa di ABS, airbag, cambio e Body Computer. La cancellazione può interessare tutte le ECU emissioni rispondenti: non elimina un singolo codice, non aggira SGW e può azzerare i monitor readiness e i Freeze Frame. I DTC permanenti possono restare. Eseguila solo dopo aver verificato/riparato il guasto, in sosta con quadro acceso, motore spento e velocità zero. L'app non forza la rigenerazione. Non sostituisce le spie, le istruzioni della vettura o una diagnosi professionale; non interagire con il telefono durante la guida.
 
-Oil Monitor è una funzione sperimentale di sola lettura: richiede un test manuale in sosta, senza rigenerazione o diagnosi in corso. Non fornisce soglie MIN/MAX del livello, allarmi o misure continue durante la marcia. I dati non disponibili non vengono simulati. Vedi [procedura di collaudo](docs/OIL_MONITOR_TEST.md).
+Oil Monitor è una funzione sperimentale di sola lettura. Il test manuale resta in sosta; sul branch 2.2.13 la lettura automatica di pressione e temperatura è opzionale, sospesa durante rigenerazione o diagnosi. Non fornisce soglie MIN/MAX del livello, allarmi o una frequenza garantita. I dati non disponibili non vengono simulati. Vedi [procedura di collaudo](docs/OIL_MONITOR_TEST.md).
 
 ### Privacy
 
@@ -97,7 +99,7 @@ An independent Android app for monitoring the diesel particulate filter on Alfa 
 
 Diagnostics cover responding emissions-related OBD-II ECUs, not a full scan of ABS, airbags, transmission or body control modules. Mode 04 may clear DTCs from multiple responding emissions ECUs and may reset readiness monitors and erase freeze-frame data; it does not clear individual codes, bypass SGW or repair faults. Permanent DTCs may remain. Clear faults only after diagnosis/repair, while parked, ignition on and engine off. The app does not force regeneration. It is an informational tool, not a substitute for vehicle warnings, instructions or professional diagnosis. Do not operate the phone while driving.
 
-Oil Monitor is an experimental read-only feature: a manual parked test is required, with no ongoing regeneration or diagnostics. It provides no oil-level MIN/MAX thresholds, alerts or continuous driving measurements. Unavailable readings are not simulated. See the [test procedure](docs/OIL_MONITOR_TEST.md).
+Oil Monitor is an experimental read-only feature. Manual testing remains parked; the 2.2.13 branch offers optional automatic pressure and temperature acquisition, paused during regeneration or diagnostics. No oil-level MIN/MAX thresholds, alerts or guaranteed sample rate. Unavailable readings are not simulated. See the [test procedure](docs/OIL_MONITOR_TEST.md).
 
 ### Privacy
 
@@ -132,7 +134,7 @@ Screenshot aggiornati della dashboard sul telefono: da aggiungere dopo il collau
 | Android SDK | Compile/target 35; minimum 26 |
 | Build | Gradle 8.7 (see project workflow) |
 | Package | `it.stelvio.dpf` |
-| Current source version | `2.2.12-beta` · versionCode 52 (experimental pre-release) |
+| Current source version | `2.2.13-beta` · versionCode 53 (experimental, APK pending) |
 
 Su Windows, usare `COMPILA_APK.bat` con SDK/JDK configurati. Per aggiornare una copia ufficiale è necessaria la firma originale, che non è inclusa nel repository. Le build GitHub Actions con chiave debug diversa non sono aggiornamenti compatibili.
 
