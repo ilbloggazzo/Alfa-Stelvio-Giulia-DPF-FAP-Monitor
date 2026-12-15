@@ -4,13 +4,14 @@
   <p><strong>Rosso Alfa Pro</strong> · Android · OBD-II · DPF monitoring</p>
   <p>Monitoraggio intelligente del filtro antiparticolato / Diesel particulate filter monitoring</p>
   <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/download/v2.2.6/Stelvio_Giulia_DPF_FAP_Monitor_2.2.6.apk"><img alt="Download APK 2.2.6 beta" src="https://img.shields.io/badge/DOWNLOAD_APK-2.2.6_BETA-C72535?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/download/v2.2.12-beta/Stelvio_Giulia_DPF_FAP_Monitor_2.2.12-beta-OilCAN.apk"><img alt="Download APK 2.2.12 beta" src="https://img.shields.io/badge/DOWNLOAD_APK-2.2.12_BETA-orange?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/tag/v2.2.9-beta"><img alt="Experimental APK 2.2.9 beta" src="https://img.shields.io/badge/EXPERIMENTAL_APK-2.2.9_BETA-orange?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases"><img alt="All releases" src="https://img.shields.io/badge/ALL_RELEASES-GitHub-24292f?style=for-the-badge&amp;logo=github"></a>
   <p><img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84"> <img alt="Beta" src="https://img.shields.io/badge/Status-Beta-orange"> <img alt="GPL-3.0-only" src="https://img.shields.io/badge/License-GPL--3.0--only-blue"></p>
   <p><a href="#italiano">Italiano</a> · <a href="#english">English</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/issues">Issues</a></p>
 </div>
 
-> **2.2.12-beta — Oil Monitor Pro · sorgenti aggiornati / updated source code.** APK 2.2.12 in attesa di compilazione e collaudo; i download esistenti rimangono disponibili. / 2.2.12 APK pending build and testing; existing downloads remain available.
+> **2.2.12-beta — Oil Monitor Pro · sorgenti aggiornati / updated source code.** APK 2.2.12 disponibile come pre-release sperimentale; collaudo della nuova grafica ancora necessario. / 2.2.12 APK available as an experimental pre-release; the refreshed UI still requires testing.
 >
 > La 2.2.11 ha ricevuto risposte valide per tutti i parametri olio su Stelvio 2.2 diesel con bypass SGW; la corrispondenza delle misure con uno strumento indipendente e la compatibilità senza bypass restano da verificare. / The 2.2.11 received valid replies for all oil parameters on a Stelvio 2.2 diesel with SGW bypass; measurement accuracy and compatibility without bypass remain to be verified.
 
@@ -131,7 +132,7 @@ Screenshot aggiornati della dashboard sul telefono: da aggiungere dopo il collau
 | Android SDK | Compile/target 35; minimum 26 |
 | Build | Gradle 8.7 (see project workflow) |
 | Package | `it.stelvio.dpf` |
-| Current source version | `2.2.12-beta` · versionCode 52 (APK pending) |
+| Current source version | `2.2.12-beta` · versionCode 52 (experimental pre-release) |
 
 Su Windows, usare `COMPILA_APK.bat` con SDK/JDK configurati. Per aggiornare una copia ufficiale è necessaria la firma originale, che non è inclusa nel repository. Le build GitHub Actions con chiave debug diversa non sono aggiornamenti compatibili.
 
