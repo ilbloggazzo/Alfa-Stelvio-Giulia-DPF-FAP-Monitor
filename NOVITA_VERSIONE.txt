@@ -1,1 +1,1 @@
-2.2.9-beta: dashboard Android Auto sperimentale a griglia e categorie; Oil Monitor CAN 4B2 con test manuale a vettura ferma, lettura candidata in bar non ancora validata. Disattivato di default. Non sostituisce le spie originali. Bluetooth 3.0 da collaudare.
+2.2.10-beta: corretto il controllo preliminare della velocita per Oil Monitor CAN sul 2.2 diesel: DID 221002 al posto di 010D. Test manuale solo a vettura ferma; risposta assente, negativa o non zero blocca il test. Pressione in bar ancora sperimentale. Android Auto invariato.
