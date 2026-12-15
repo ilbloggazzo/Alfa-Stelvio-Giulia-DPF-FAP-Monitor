@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'it.stelvio.dpf'
     compileSdk 35
-    defaultConfig { applicationId 'it.stelvio.dpf'; minSdk 26; targetSdk 35; versionCode 49; versionName '2.2.9-beta' }
+    defaultConfig { applicationId 'it.stelvio.dpf'; minSdk 26; targetSdk 35; versionCode 50; versionName '2.2.10-beta' }
     // A selected existing debug keystore takes precedence; never ship private keys.
     if (project.hasProperty('existingDebugKey')) {
         signingConfigs.debug.storeFile = file(project.property('existingDebugKey'))
