@@ -44,6 +44,50 @@ final class OilProbe {
         boolean eligible=Boolean.TRUE.equals(p.get("oil_read"))&&!Boolean.TRUE.equals(p.get("regen_active"))&&!Boolean.TRUE.equals(p.get("dtc_busy"))&&(!(p.get("dtc_request") instanceof Long)||(Long)p.get("dtc_request")==0L)&&ExtraSensors.tankProfile(p).equals(p.get("oil_profile"))&&java.util.Objects.equals(p.get("oil_epoch"),p.get("oil_sample_epoch"));
         return eligible&&stamp instanceof Long&&code instanceof Integer&&fresh(true,connected,(Long)stamp,now)?"0x"+String.format(Locale.ROOT,"%02X",(Integer)code):"—";
     }
+    // CAN 0x4B2, standard 11-bit header, eight payload bytes, no DLC column.
+    // First payload byte bit 0 and second byte bits 7..1; scale 0.1 bar.
+    // Community mapping; the actual vehicle signal must be cross-checked.
+    static double canPressure(String reply){
+        if(reply==null)return Double.NaN;
+        double latest=Double.NaN;
+        // A final incomplete line is not a complete CAN frame.
+        for(String line:reply.split("[\\r\\n]+")){
+            String s=line.trim().toUpperCase(Locale.ROOT);
+            if(!s.matches("4B2(?: [0-9A-F]{2}){8}")&&!s.matches("4B2[0-9A-F]{16}"))continue;
+            String h=s.replace(" ","").substring(3);
+            int a=Integer.parseInt(h.substring(0,2),16),b=Integer.parseInt(h.substring(2,4),16);
+            latest=(((a&1)<<7)|((b>>1)&127))/10.0;
+        }
+        // Zero with an unvalidated signal cannot establish actual pressure.
+        return latest>0?latest:Double.NaN;
+    }
+    interface Listen {String run() throws Exception;}
+    static double capture(MonitorProtocol.Exchange cmd,Listen listen,MonitorProtocol.Pause pause,java.util.function.Consumer<String> trace)throws Exception{
+        boolean supported=true;
+        // Temporary protocol, then silent CAN monitor only. No raw CAN transmission.
+        for(String command:new String[]{"ATTP6","ATCSM1","ATCAF0","ATH1","ATD0","ATS1","ATCRA4B2"}){
+            String r=cmd.command(command);
+            trace.accept(command+" : "+trace(r));
+            if(r==null||!r.trim().equalsIgnoreCase("OK")){supported=false;break;}
+        }
+        double value=Double.NaN;
+        if(supported){
+            String reply=listen.run();
+            trace.accept("ATMA : "+trace(reply));
+            value=canPressure(reply);
+        }
+        // Restore only when transport returned its prompt. On exception the caller
+        // closes the transport instead of sending a command into an active monitor.
+        MonitorProtocol.initialize(cmd,pause);
+        trace.accept("Ripristino configurazione FAP: OK");
+        return value;
+    }
+    static String canDisplay(java.util.Map<String,?> p,boolean connected,long now){
+        Object stamp=p.get("oil_can_time"),v=p.get("oil_can_value");
+        Object epoch=p.get("oil_epoch"),sample=p.get("oil_sample_epoch");
+        boolean eligible=Boolean.TRUE.equals(p.get("oil_read"))&&!Boolean.TRUE.equals(p.get("regen_active"))&&!Boolean.TRUE.equals(p.get("dtc_busy"))&&(!(p.get("dtc_request") instanceof Long)||(Long)p.get("dtc_request")==0L)&&ExtraSensors.tankProfile(p).equals(p.get("oil_profile"))&&java.util.Objects.equals(epoch==null?0L:epoch,sample);
+        return eligible&&stamp instanceof Long&&v instanceof String&&fresh(true,connected,(Long)stamp,now)?(String)v:"— bar";
+    }
     static boolean fresh(boolean enabled,boolean connected,long stamp,long now){
         return enabled&&connected&&stamp>0&&now>=stamp&&now-stamp<FRESH_MS;
     }
