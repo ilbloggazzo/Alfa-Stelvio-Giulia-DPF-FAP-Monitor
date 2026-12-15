@@ -63,5 +63,26 @@ final class StreamElm implements ElmTransport {
         ScheduledFuture<?> deadline=timer.schedule(this::close,6,TimeUnit.SECONDS);
         try{out.write((command+"\r").getBytes(StandardCharsets.US_ASCII));out.flush();StringBuilder b=new StringBuilder();while(!closed){int x=in.read();if(x<0)throw new EOFException("ELM disconnesso");if(x=='>')return b.toString();b.append((char)x);if(b.length()>8192)throw new IOException("Risposta troppo lunga");}throw new IOException("Timeout ELM");}finally{deadline.cancel(false);}
     }
+    @Override public synchronized String listenOilCan()throws Exception{
+        if(closed||out==null||in==null)throw new IOException("ELM non collegato");
+        ScheduledFuture<?> deadline=timer.schedule(this::close,6,TimeUnit.SECONDS);
+        try{
+            out.write("ATMA\r".getBytes(StandardCharsets.US_ASCII));out.flush();
+            long until=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(700);
+            boolean stopped=false;StringBuilder data=new StringBuilder();
+            while(!closed){
+                long left=until-System.nanoTime();
+                if(left<=0){
+                    if(stopped)throw new IOException("Prompt CAN non ricevuto");
+                    out.write(32);out.flush();stopped=true;until=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);continue;
+                }
+                if(in.available()==0){Thread.sleep(10);continue;}
+                int x=in.read();if(x<0)throw new EOFException("ELM disconnesso");
+                if(x=='>')return data.toString();
+                if(data.length()<8192)data.append((char)x);
+            }
+            throw new IOException("Monitor CAN interrotto");
+        }finally{deadline.cancel(false);}
+    }
     public void close(){closed=true;try{if(bt!=null)bt.close();}catch(IOException ignored){}try{if(tcp!=null)tcp.close();}catch(IOException ignored){}timer.shutdownNow();}
 }
