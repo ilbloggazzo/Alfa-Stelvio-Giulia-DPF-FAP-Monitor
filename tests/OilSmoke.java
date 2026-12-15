@@ -16,6 +16,25 @@ public final class OilSmoke {
         yes(OilProbe.rawCode(OilProbe.STATUS,"62194F03")==-1);
         yes(OilProbe.rawCode(OilProbe.STATUS,"62194D0200")==-1);
         yes(OilProbe.rawCode(OilProbe.STATUS,"62194D02\r62194D03")==-1);
+        yes(Math.abs(OilProbe.canPressure("4B2 28 32 16 80 00 00 00 00\r")-2.5)<1e-9);
+        yes(Math.abs(OilProbe.canPressure("4B22832168000000000\r")-2.5)<1e-9);
+        yes(Math.abs(OilProbe.canPressure("4B2 28 32 16 80 00 00 00 00\r4B2 28 50 16 80 00 00 00 00\r")-4.0)<1e-9);
+        for(String bad:new String[]{"NO DATA","7F2231","4B3 28 32 16 80 00 00 00 00","4B2 28 32","4B2 00 00 00 00 00 00 00 00","4B2 8 28 32 16 80 00 00 00 00"})yes(Double.isNaN(OilProbe.canPressure(bad)));
+        try{
+            java.util.List<String> sequence=new java.util.ArrayList<>();
+            double pressure=OilProbe.capture(c->{sequence.add(c);return "OK";},()->{sequence.add("ATMA");return "4B2 28 32 16 80 00 00 00 00";},()->{},line->{});
+            yes(Math.abs(pressure-2.5)<1e-9);
+            yes(sequence.indexOf("ATCSM1")<sequence.indexOf("ATMA"));
+            yes(sequence.indexOf("ATCRA4B2")<sequence.indexOf("ATMA"));
+            yes(sequence.indexOf("ATZ")>sequence.indexOf("ATMA"));
+            yes(sequence.get(sequence.size()-1).equals("ATSHDA10F1"));
+            sequence.clear();
+            yes(Double.isNaN(OilProbe.capture(c->{sequence.add(c);return c.equals("ATCSM1")?"?":"OK";},()->{throw new AssertionError("Silent monitor not supported");},()->{},line->{})));
+            yes(sequence.contains("ATZ"));
+            sequence.clear();
+            try{OilProbe.capture(c->{sequence.add(c);return "OK";},()->{throw new java.io.IOException("No prompt");},()->{},line->{});throw new AssertionError("Expected transport failure");}
+            catch(java.io.IOException expected){yes(!sequence.contains("ATZ"));}
+        }catch(Exception e){throw new AssertionError(e);}
         System.out.println("OilSmoke OK");
     }
 }
