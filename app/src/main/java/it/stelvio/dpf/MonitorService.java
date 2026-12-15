@@ -60,7 +60,7 @@ public class MonitorService extends Service {
         worker=new Thread(()->loop(addr),"elm-worker");worker.start();main.postDelayed(watchdog,5000);return START_STICKY;
     }
     private void status(String s,boolean connected){status(s,connected,false);}
-    private void status(String s,boolean connected,boolean keepDiagnosticLink){if(!running)return;SharedPreferences.Editor ed=prefs.edit().putString("status",s).putBoolean("running",true).putBoolean("connected",connected).putLong("heartbeat",System.currentTimeMillis());if(!connected)ed.remove("updated").remove("metrics_updated").remove("pressure_updated").remove("km_time").remove("clog_updated").remove("volts_time").remove("soc_time").putBoolean("adblue_live",false).remove("rpm_time").remove("coolant_time").remove("oil_time").remove("oil_status_time").remove("oil_pump_time").remove("oil_can_time");ed.apply();if(!connected){if(!keepDiagnosticLink)resetDiagnosticLink();DpfWidget.update(this);}refreshMonitorNotice();}
+    private void status(String s,boolean connected,boolean keepDiagnosticLink){if(!running)return;SharedPreferences.Editor ed=prefs.edit().putString("status",s).putBoolean("running",true).putBoolean("connected",connected).putLong("heartbeat",System.currentTimeMillis());if(!connected)ed.remove("oil_can_request").putBoolean("oil_can_busy",false).remove("updated").remove("metrics_updated").remove("pressure_updated").remove("km_time").remove("clog_updated").remove("volts_time").remove("soc_time").putBoolean("adblue_live",false).remove("rpm_time").remove("coolant_time").remove("oil_time").remove("oil_status_time").remove("oil_pump_time").remove("oil_can_time");ed.apply();if(!connected){if(!keepDiagnosticLink)resetDiagnosticLink();DpfWidget.update(this);}refreshMonitorNotice();}
     private synchronized void refreshMonitorNotice(){
         if(!running)return;
         CarDashboard dash=new CarDashboard(prefs.getAll(),alive,System.currentTimeMillis());
@@ -195,7 +195,9 @@ public class MonitorService extends Service {
                             if(speed!=0.0){note="Test annullato: velocità zero non confermata";}
                             else if(!running||!MainActivity.visible||!prefs.getBoolean("oil_read",false)||epoch!=prefs.getLong("oil_epoch",0)){note="Test annullato";}
                             else{
+                                prefs.edit().remove("updated").remove("metrics_updated").remove("pressure_updated").remove("km_time").remove("clog_updated").apply();
                                 value=OilProbe.capture(command->cmd(s,command),()->listenOilCan(s),()->sleep(300),line->trace.append(line).append('\n'));
+                                trace.append(Double.isFinite(value)?String.format(Locale.ITALIAN,"Pressione candidata: %.1f bar",value):"Pressione in bar non disponibile").append('\n');
                                 if(Double.isFinite(value))note="Campione CAN candidato · confrontare con strumento indipendente";
                                 // Do not display old FAP metrics after a protocol reset; next loop refreshes them.
                                 poll.reset();clog=Double.NaN;temp=Double.NaN;km=Double.NaN;pressure=Double.NaN;
