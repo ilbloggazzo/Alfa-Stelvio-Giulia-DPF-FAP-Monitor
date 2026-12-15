@@ -4,12 +4,15 @@
   <p><strong>Rosso Alfa Pro</strong> · Android · OBD-II · DPF monitoring</p>
   <p>Monitoraggio intelligente del filtro antiparticolato / Diesel particulate filter monitoring</p>
   <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/download/v2.2.6/Stelvio_Giulia_DPF_FAP_Monitor_2.2.6.apk"><img alt="Download APK 2.2.6 beta" src="https://img.shields.io/badge/DOWNLOAD_APK-2.2.6_BETA-C72535?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/tag/v2.2.9-beta"><img alt="Experimental APK 2.2.9 beta" src="https://img.shields.io/badge/EXPERIMENTAL_APK-2.2.9_BETA-orange?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases"><img alt="All releases" src="https://img.shields.io/badge/ALL_RELEASES-GitHub-24292f?style=for-the-badge&amp;logo=github"></a>
   <p><img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84"> <img alt="Beta" src="https://img.shields.io/badge/Status-Beta-orange"> <img alt="GPL-3.0-only" src="https://img.shields.io/badge/License-GPL--3.0--only-blue"></p>
   <p><a href="#italiano">Italiano</a> · <a href="#english">English</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/issues">Issues</a></p>
 </div>
 
-> **2.2.6 beta** — Versione di collaudo: ripristino automatico del monitoraggio dopo la diagnosi. / Test release: automatic monitoring recovery after diagnostics. Not yet fully validated on vehicles.
+> **2.2.12-beta — Oil Monitor Pro · sorgenti aggiornati / updated source code.** APK 2.2.12 in attesa di compilazione e collaudo; i download esistenti rimangono disponibili. / 2.2.12 APK pending build and testing; existing downloads remain available.
+>
+> La 2.2.11 ha ricevuto risposte valide per tutti i parametri olio su Stelvio 2.2 diesel con bypass SGW; la corrispondenza delle misure con uno strumento indipendente e la compatibilità senza bypass restano da verificare. / The 2.2.11 received valid replies for all oil parameters on a Stelvio 2.2 diesel with SGW bypass; measurement accuracy and compatibility without bypass remain to be verified.
 
 ## Italiano
 
@@ -26,7 +29,8 @@ Applicazione Android indipendente per monitorare il FAP/DPF di Alfa Romeo Stelvi
 | Storico | Registro delle rigenerazioni osservate, statistiche, esportazione CSV, backup/ripristino delle preferenze. |
 | Diagnostica OBD | Lettura DTC confermati, in attesa e permanenti; descrizioni locali per codici comuni, ECU rispondenti, Freeze Frame se disponibile, storico e condivisione report. |
 | Cancellazione DTC | Comando OBD-II Mode 04 con conferma manuale e verifiche di sicurezza, report precedente e scansione successiva. |
-| Android Auto | Dashboard sperimentale; visibilità e layout dipendono dall'host. |
+| Android Auto | Dashboard sperimentale a categorie FAP, Statistiche, Motore e Altro (host API 6+); layout e numero di riquadri dipendono dall'host. |
+| Oil Monitor Pro | Pressione e temperatura CAN, livello ECU in mm, degrado olio, km dal/al cambio, min/max acquisizione e grafici degli ultimi 60 campioni manuali; test in sosta, disattivato di default. |
 | Personalizzazione | Tema Rosso Alfa Pro, frequenze di lettura configurabili, widget Home, italiano e inglese (traduzione iniziale, non ancora completa). |
 | Aggiornamenti | Controllo HTTPS integrato, verifica integrità e firma, installazione con conferma Android. |
 
@@ -48,6 +52,8 @@ Applicazione Android indipendente per monitorare il FAP/DPF di Alfa Romeo Stelvi
 
 La lettura riguarda le ECU OBD-II relative alle emissioni che rispondono, non una scansione completa di ABS, airbag, cambio e Body Computer. La cancellazione può interessare tutte le ECU emissioni rispondenti: non elimina un singolo codice, non aggira SGW e può azzerare i monitor readiness e i Freeze Frame. I DTC permanenti possono restare. Eseguila solo dopo aver verificato/riparato il guasto, in sosta con quadro acceso, motore spento e velocità zero. L'app non forza la rigenerazione. Non sostituisce le spie, le istruzioni della vettura o una diagnosi professionale; non interagire con il telefono durante la guida.
 
+Oil Monitor è una funzione sperimentale di sola lettura: richiede un test manuale in sosta, senza rigenerazione o diagnosi in corso. Non fornisce soglie MIN/MAX del livello, allarmi o misure continue durante la marcia. I dati non disponibili non vengono simulati. Vedi [procedura di collaudo](docs/OIL_MONITOR_TEST.md).
+
 ### Privacy
 
 Le statistiche di prima parte usano un identificativo casuale pseudonimo per contare installazioni e attività giornaliera, versione app e livello API Android. Nella versione attuale vengono abilitate dopo l'informativa iniziale salvo disattivazione; si possono disattivare nelle impostazioni. Non vengono inviati i valori OBD, targa, telaio o posizione GPS tramite il modulo statistiche. Consulta l'[informativa](https://www.brunoriservice.it/dpf-monitor/analytics/privacy.php). La validazione giuridica del regime di raccolta e il collaudo dell'informativa restano a carico del gestore.
@@ -67,7 +73,8 @@ An independent Android app for monitoring the diesel particulate filter on Alfa 
 | History | Observed regeneration history, statistics, CSV export and local settings backup/restore. |
 | OBD diagnostics | Confirmed, pending and permanent DTCs; local descriptions for common codes, responding ECUs, available freeze-frame data, saved and shareable reports. |
 | DTC clearing | OBD-II Mode 04 with manual confirmation, safety checks, a saved pre-clear report and post-clear scan. |
-| Android Auto | Experimental dashboard; availability and layout depend on the host. |
+| Android Auto | Experimental DPF, Stats, Engine and More categories (host API 6+); layout and tile limits depend on the host. |
+| Oil Monitor Pro | CAN pressure and temperature, ECU oil level in mm, degradation, distance since/until oil service, capture min/max and charts of the latest 60 manual samples; parked test, off by default. |
 | Customisation | Rosso Alfa Pro styling, configurable polling intervals, home-screen widget, Italian and English (initial, partial translation). |
 | Updates | Integrated HTTPS update checks, integrity/signature verification and Android installation confirmation. |
 
@@ -88,6 +95,8 @@ An independent Android app for monitoring the diesel particulate filter on Alfa 
 ### Diagnostics and safety
 
 Diagnostics cover responding emissions-related OBD-II ECUs, not a full scan of ABS, airbags, transmission or body control modules. Mode 04 may clear DTCs from multiple responding emissions ECUs and may reset readiness monitors and erase freeze-frame data; it does not clear individual codes, bypass SGW or repair faults. Permanent DTCs may remain. Clear faults only after diagnosis/repair, while parked, ignition on and engine off. The app does not force regeneration. It is an informational tool, not a substitute for vehicle warnings, instructions or professional diagnosis. Do not operate the phone while driving.
+
+Oil Monitor is an experimental read-only feature: a manual parked test is required, with no ongoing regeneration or diagnostics. It provides no oil-level MIN/MAX thresholds, alerts or continuous driving measurements. Unavailable readings are not simulated. See the [test procedure](docs/OIL_MONITOR_TEST.md).
 
 ### Privacy
 
@@ -122,7 +131,7 @@ Screenshot aggiornati della dashboard sul telefono: da aggiungere dopo il collau
 | Android SDK | Compile/target 35; minimum 26 |
 | Build | Gradle 8.7 (see project workflow) |
 | Package | `it.stelvio.dpf` |
-| Current version | `2.2.6-beta` · versionCode 46 |
+| Current source version | `2.2.12-beta` · versionCode 52 (APK pending) |
 
 Su Windows, usare `COMPILA_APK.bat` con SDK/JDK configurati. Per aggiornare una copia ufficiale è necessaria la firma originale, che non è inclusa nel repository. Le build GitHub Actions con chiave debug diversa non sono aggiornamenti compatibili.
 

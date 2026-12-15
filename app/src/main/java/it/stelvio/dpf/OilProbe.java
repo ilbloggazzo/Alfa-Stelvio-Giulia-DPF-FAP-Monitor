@@ -1,0 +1,165 @@
+package it.stelvio.dpf;
+
+import java.util.Locale;
+
+/** Experimental read-only DID. The conversion is a hypothesis, not a validated diesel measurement. */
+final class OilProbe {
+    static final String REQUEST="22130A";
+    static final long INTERVAL_MS=15000L, RETRY_MS=60000L, FRESH_MS=35000L;
+    static double candidate(String reply) {
+        if(reply==null)return Double.NaN;
+        int raw=-1;
+        for(String line:reply.toUpperCase(Locale.ROOT).split("[\\r\\n]+")){
+            String s=line.replaceAll("\\s+","");
+            if(!s.startsWith("62130A"))continue;
+            // Do not guess payload length or silently accept conflicting replies.
+            if(!s.matches("62130A[0-9A-F]{4}"))return Double.NaN;
+            int n=Integer.parseInt(s.substring(6),16);
+            if(n>255||(raw>=0&&raw!=n))return Double.NaN;
+            raw=n;
+        }
+        // Public community DID description: 16-bit value * 10.2/255 bar.
+        // Restrict the provisional display to the candidate 0..10.2 bar encoding.
+        return raw<0?Double.NaN:raw*10.2/255.0;
+    }
+    // Diesel community PID list: pressure switch status and variable pump position.
+    // These are raw codes, never bar and never an OK/unsafe classification.
+    static final String STATUS="22194D", PUMP="22194F";
+    static int rawCode(String request,String reply){
+        if(reply==null||!(STATUS.equals(request)||PUMP.equals(request)))return -1;
+        String prefix="62"+request.substring(2);
+        int result=-1;
+        for(String line:reply.toUpperCase(Locale.ROOT).split("[\\r\\n]+")){
+            String s=line.replaceAll("\\s+","");
+            if(!s.startsWith(prefix))continue;
+            if(!s.matches(prefix+"[0-9A-F]{2}"))return -1;
+            int n=Integer.parseInt(s.substring(6),16);
+            if(result>=0&&result!=n)return -1;
+            result=n;
+        }
+        return result;
+    }
+    static String rawDisplay(java.util.Map<String,?> p,boolean connected,long now,String key){
+        Object stamp=p.get(key+"_time"), code=p.get(key+"_code");
+        boolean eligible=Boolean.TRUE.equals(p.get("oil_read"))&&!Boolean.TRUE.equals(p.get("regen_active"))&&!Boolean.TRUE.equals(p.get("dtc_busy"))&&(!(p.get("dtc_request") instanceof Long)||(Long)p.get("dtc_request")==0L)&&ExtraSensors.tankProfile(p).equals(p.get("oil_profile"))&&java.util.Objects.equals(p.get("oil_epoch"),p.get("oil_sample_epoch"));
+        return eligible&&stamp instanceof Long&&code instanceof Integer&&fresh(true,connected,(Long)stamp,now)?"0x"+String.format(Locale.ROOT,"%02X",(Integer)code):"—";
+    }
+    // CAN 0x4B2, standard 11-bit header, eight payload bytes, no DLC column.
+    // First payload byte bit 0 and second byte bits 7..1; scale 0.1 bar.
+    // Community mapping; the actual vehicle signal must be cross-checked.
+    static double canPressure(String reply){
+        if(reply==null)return Double.NaN;
+        double latest=Double.NaN;
+        // A final incomplete line is not a complete CAN frame.
+        for(String line:reply.split("[\\r\\n]+")){
+            String s=line.trim().toUpperCase(Locale.ROOT);
+            if(!s.matches("4B2(?: [0-9A-F]{2}){8}")&&!s.matches("4B2[0-9A-F]{16}"))continue;
+            String h=s.replace(" ","").substring(3);
+            int a=Integer.parseInt(h.substring(0,2),16),b=Integer.parseInt(h.substring(2,4),16);
+            latest=(((a&1)<<7)|((b>>1)&127))/10.0;
+        }
+        // Zero with an unvalidated signal cannot establish actual pressure.
+        return latest>0?latest:Double.NaN;
+    }
+    static final class CanSample {
+        double pressure=Double.NaN, temperature=Double.NaN, min=Double.NaN,max=Double.NaN;
+        int frames=0;
+    }
+    static CanSample sample(String reply){
+        CanSample out=new CanSample();
+        if(reply==null)return out;
+        for(String line:reply.split("[\\r\\n]+")){
+            String s=line.trim().toUpperCase(Locale.ROOT);
+            if(!s.matches("4B2(?: [0-9A-F]{2}){8}")&&!s.matches("4B2[0-9A-F]{16}"))continue;
+            String h=s.replace(" ","").substring(3);
+            int raw=Integer.parseInt(h.substring(0,4),16);
+            double p=((raw&510)>>1)/10.0;
+            int t=(raw&16320)>>6;
+            out.frames++;
+            out.pressure=p>0?p:Double.NaN;
+            out.temperature=t>0&&t<255?t-40:Double.NaN;
+            if(p>0){out.min=Double.isFinite(out.min)?Math.min(out.min,p):p;out.max=Double.isFinite(out.max)?Math.max(out.max,p):p;}
+        }
+        return out;
+    }
+    // Exact positive DID reply only; never infer a measurement from a negative/malformed reply.
+    static double did(String request,String reply,int bytes,double scale){
+        if(reply==null||request==null||!request.matches("22[0-9A-F]{4}")||bytes<1||bytes>3)return Double.NaN;
+        String prefix="62"+request.substring(2);
+        long value=-1;
+        for(String line:reply.toUpperCase(Locale.ROOT).split("[\\r\\n]+")){
+            String s=line.replaceAll("\\s+","");
+            if(s.isEmpty()||s.equals(request))continue;
+            if(!s.matches(prefix+"[0-9A-F]{"+(bytes*2)+"}"))return Double.NaN;
+            long raw=Long.parseLong(s.substring(6),16);
+            if(value>=0&&value!=raw)return Double.NaN;
+            value=raw;
+        }
+        return value>=0?value*scale:Double.NaN;
+    }
+    static double distanceSince(double odo,double last){
+        return Double.isFinite(odo)&&Double.isFinite(last)&&last>0&&odo>=last?odo-last:Double.NaN;
+    }
+    static String formatted(double v,String unit,int decimals){
+        return Double.isFinite(v)?String.format(Locale.ITALIAN,"%."+decimals+"f %s",v,unit):"— "+unit;
+    }
+    static String appendPoint(String previous,double v){
+        if(!Double.isFinite(v))return previous;
+        String[] parts=(previous+Double.toString(v)+",").split(",");
+        return String.join(",",java.util.Arrays.copyOfRange(parts,Math.max(0,parts.length-60),parts.length))+",";
+    }
+    static String history(java.util.Map<String,?> p,String key){
+        Object v=p.get(key);
+        return ExtraSensors.tankProfile(p).equals(p.get("oil_history_profile"))&&v instanceof String?(String)v:"";
+    }
+    // Community diesel speed DID 221002 on DA10F1, unsigned 16-bit /124 km/h.
+    // Require exact positive zero; missing, malformed, conflicting or negative replies fail closed.
+    static boolean stationary(String reply){
+        if(reply==null)return false;
+        boolean zero=false;
+        for(String line:reply.toUpperCase(Locale.ROOT).split("[\\r\\n]+")){
+            String s=line.replaceAll("\\s+","");
+            if(s.isEmpty()||s.equals("221002"))continue;
+            if(!s.equals("6210020000"))return false;
+            zero=true;
+        }
+        return zero;
+    }
+    interface Listen {String run() throws Exception;}
+    static double capture(MonitorProtocol.Exchange cmd,Listen listen,MonitorProtocol.Pause pause,java.util.function.Consumer<String> trace)throws Exception{
+        boolean supported=true;
+        // Temporary protocol, then silent CAN monitor only. No raw CAN transmission.
+        for(String command:new String[]{"ATTP6","ATCSM1","ATCAF0","ATH1","ATD0","ATS1","ATCRA4B2"}){
+            String r=cmd.command(command);
+            trace.accept(command+" : "+trace(r));
+            if(r==null||!r.trim().equalsIgnoreCase("OK")){supported=false;break;}
+        }
+        double value=Double.NaN;
+        if(supported){
+            String reply=listen.run();
+            trace.accept("ATMA : "+trace(reply));
+            value=canPressure(reply);
+        }
+        // Restore only when transport returned its prompt. On exception the caller
+        // closes the transport instead of sending a command into an active monitor.
+        MonitorProtocol.initialize(cmd,pause);
+        trace.accept("Ripristino configurazione FAP: OK");
+        return value;
+    }
+    static String canDisplay(java.util.Map<String,?> p,boolean connected,long now){
+        return display(p,connected,now,"oil_can_value","bar");
+    }
+    static String display(java.util.Map<String,?> p,boolean connected,long now,String key,String unit){
+        Object stamp=p.get("oil_can_time"),v=p.get(key);
+        Object epoch=p.get("oil_epoch"),sample=p.get("oil_sample_epoch");
+        boolean eligible=Boolean.TRUE.equals(p.get("oil_read"))&&!Boolean.TRUE.equals(p.get("regen_active"))&&!Boolean.TRUE.equals(p.get("dtc_busy"))&&(!(p.get("dtc_request") instanceof Long)||(Long)p.get("dtc_request")==0L)&&ExtraSensors.tankProfile(p).equals(p.get("oil_profile"))&&java.util.Objects.equals(epoch==null?0L:epoch,sample);
+        return eligible&&stamp instanceof Long&&v instanceof String&&fresh(true,connected,(Long)stamp,now)?(String)v:"— "+unit;
+    }
+    static boolean fresh(boolean enabled,boolean connected,long stamp,long now){
+        return enabled&&connected&&stamp>0&&now>=stamp&&now-stamp<FRESH_MS;
+    }
+    static String trace(String reply){
+        if(reply==null)return "Risposta assente";
+        return reply.length()>512?reply.substring(0,512)+"…":reply;
+    }
+}

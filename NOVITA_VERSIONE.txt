@@ -1,1 +1,1 @@
-2.2.6-beta: ripristino automatico della configurazione ELM327 al termine di scansione/cancellazione DTC; nuovo tentativo rapido se il ripristino fallisce. Mode 04 della 2.2.5 invariato.
+2.2.12-beta: restyling Oil Monitor in Motore. Sei riquadri compatti con icone rosse, chilometri formattati, grafici compatti visibili dal primo campione reale, pulsante test Rosso Alfa. Letture e controlli della 2.2.11 invariati; acquisizione manuale in sosta. Nessuna soglia MIN/MAX dell'olio. Collaudo grafico e build Android necessari.
