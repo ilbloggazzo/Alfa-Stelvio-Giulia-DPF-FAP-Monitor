@@ -105,6 +105,11 @@ First-party usage analytics use a random pseudonymous identifier to count instal
   <p><em>Android Auto · foto reale sulla Stelvio durante il monitoraggio FAP, ritagliata per privacy / real in-car photo during DPF monitoring, cropped for privacy</em></p>
 </div>
 
+<div align="center">
+  <img src="docs/images/android-auto-2.2.9-preview.webp" alt="Concept preview of the 2.2.9 beta Android Auto dashboard on Stelvio, simulated data" width="640">
+  <p><em>Anteprima grafica 2.2.9 beta · dati simulati, resa effettiva da collaudare / design preview, simulated data, actual layout pending vehicle testing.</em></p>
+</div>
+
 Screenshot aggiornati della dashboard sul telefono: da aggiungere dopo il collaudo. / Updated phone dashboard screenshots: pending field testing.
 
 ## Sviluppo / Development
