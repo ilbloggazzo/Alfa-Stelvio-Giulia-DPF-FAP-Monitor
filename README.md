@@ -110,7 +110,7 @@ Screenshot Android Auto e dashboard aggiornate: da aggiungere dopo il collaudo. 
 | Android SDK | Compile/target 35; minimum 26 |
 | Build | Gradle 8.7 (see project workflow) |
 | Package | `it.stelvio.dpf` |
-| Current version | `2.2.6-beta` · versionCode 46 |
+| Current source version | `2.2.11-beta` · versionCode 51 (experimental, unpublished) |
 
 Su Windows, usare `COMPILA_APK.bat` con SDK/JDK configurati. Per aggiornare una copia ufficiale è necessaria la firma originale, che non è inclusa nel repository. Le build GitHub Actions con chiave debug diversa non sono aggiornamenti compatibili.
 

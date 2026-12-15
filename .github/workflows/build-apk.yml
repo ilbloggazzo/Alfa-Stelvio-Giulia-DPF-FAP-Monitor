@@ -30,10 +30,10 @@ jobs:
       - name: Verifica firma e prepara APK
         run: |
           mkdir -p output
-          cp app/build/outputs/apk/debug/app-debug.apk output/Stelvio_Giulia_DPF_FAP_Monitor_2.2.10-beta-OilCAN.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose output/Stelvio_Giulia_DPF_FAP_Monitor_2.2.10-beta-OilCAN.apk
+          cp app/build/outputs/apk/debug/app-debug.apk output/Stelvio_Giulia_DPF_FAP_Monitor_2.2.11-beta-OilCAN.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose output/Stelvio_Giulia_DPF_FAP_Monitor_2.2.11-beta-OilCAN.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Stelvio_Giulia_DPF_FAP_Monitor_2.2.10-beta-OilCAN
-          path: output/Stelvio_Giulia_DPF_FAP_Monitor_2.2.10-beta-OilCAN.apk
+          name: Stelvio_Giulia_DPF_FAP_Monitor_2.2.11-beta-OilCAN
+          path: output/Stelvio_Giulia_DPF_FAP_Monitor_2.2.11-beta-OilCAN.apk
           if-no-files-found: error

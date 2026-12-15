@@ -63,7 +63,7 @@ try {
     Write-Host 'Compilazione APK debug...'
     & $gradle --no-daemon "-PexistingDebugKey=$key" assembleDebug
     if ($LASTEXITCODE -ne 0) { throw 'Gradle ha restituito un errore.' }
-    $apk = Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.10-beta-OilCAN.apk'
+    $apk = Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.11-beta-OilCAN.apk'
     Copy-Item 'app\build\outputs\apk\debug\app-debug.apk' $apk -Force
     & (Join-Path $sdk 'build-tools\35.0.0\apksigner.bat') verify --verbose --print-certs $apk
     if ($LASTEXITCODE -ne 0) { Remove-Item $apk; throw 'Firma APK non valida.' }

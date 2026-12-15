@@ -1,3 +1,6 @@
+# 2.2.11-beta — Oil Monitor esteso
+- VersionCode 51, base 2.2.10. Pressione e temperatura CAN, DID livello/degrado/manutenzione, min/max acquisizione, grafici campioni manuali e Android Auto. Test solo in sosta, nessuna soglia né allarme. Parametri non ancora validati su vettura; non pubblicare prima del collaudo.
+
 # 2.2.6-beta — Ripresa monitoraggio dopo diagnosi
 
 - VersionCode 46, base 2.2.5. La cancellazione è stata confermata funzionante dall’utente sulla Stelvio. Il codice DtcDiagnostics, il Mode 04 e i controlli di sicurezza restano invariati.
