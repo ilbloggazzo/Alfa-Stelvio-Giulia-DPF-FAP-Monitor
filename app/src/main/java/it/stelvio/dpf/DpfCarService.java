@@ -88,12 +88,12 @@ public final class DpfCarService extends CarAppService {
             long now=System.currentTimeMillis();
             java.util.Map<String,?> all=prefs.getAll();
             if("engine".equals(activeTab)){
-                boolean connected=MonitorService.alive&&prefs.getBoolean("connected",false)&&CarReading.fresh(true,true,prefs.getLong("updated",0),now);
+                boolean connected=MonitorService.alive&&prefs.getBoolean("connected",false);
                 boolean oil=prefs.getBoolean("oil_read",false);
                 return new String[][]{{lang("Batteria auto","Battery"),Double.isFinite(d.batteryPercent)?String.format(java.util.Locale.ITALIAN,"%.0f %%",d.batteryPercent):"— %"},
                     {"AdBlue",d.adblue.startsWith("AdBlue: ")?d.adblue.substring(8):d.adblue},
-                    {lang("Pressione / temp. olio · test","Oil pressure / temp · test"),oil?OilProbe.canDisplay(all,connected,now)+" · "+OilProbe.display(all,connected,now,"oil_can_temp","°C"):lang("Disattivato","Off")},
-                    {lang("Livello / degrado · test","Oil level / degradation · test"),oil?OilProbe.display(all,connected,now,"oil_level","mm")+" · "+OilProbe.display(all,connected,now,"oil_degrade","%"):lang("Disattivato","Off")}};
+                    {lang("Pressione / temp. olio","Oil pressure / temp"),oil?OilProbe.canDisplay(all,connected,now)+" · "+OilProbe.display(all,connected,now,"oil_can_temp","°C"):lang("Disattivato","Off")},
+                    {lang("Livello / degrado · sosta","Oil level / degradation · parked"),oil?OilProbe.display(all,connected,now,"oil_level","mm")+" · "+OilProbe.display(all,connected,now,"oil_degrade","%"):lang("Disattivato","Off")}};
             }
             if("stats".equals(activeTab)){
                 int ended=0,interrupted=0,n=0;double sum=0;
@@ -107,7 +107,7 @@ public final class DpfCarService extends CarAppService {
                 return new String[][]{{lang("Fine osservata","Observed end"),Integer.toString(ended)},{lang("Possibili interruzioni","Possible interruptions"),Integer.toString(interrupted)},{lang("Distanza media ECU","Mean ECU distance"),n>0?String.format(java.util.Locale.ITALIAN,"%.0f km",sum/n):"—"},{lang("Ultimo ciclo (ECU)","Last cycle (ECU)"),d.distance}};
             }
             if("info".equals(activeTab)){
-                return new String[][]{{lang("Errori / diagnosi","Faults / diagnostics"),lang("Apri app in sosta","Open phone app parked")},{lang("Impostazioni","Settings"),lang("Dal telefono in sosta","On phone while parked")},{lang("Connessione","Connection"),d.state==CarDashboard.State.STOPPED||d.state==CarDashboard.State.WAITING?lang("In attesa","Waiting"):d.state==CarDashboard.State.INCOMPLETE?lang("Dati incompleti","Incomplete data"):lang("Dati FAP ricevuti","DPF data received")},{lang("Versione","Version"),"2.2.12-beta"}};
+                return new String[][]{{lang("Errori / diagnosi","Faults / diagnostics"),lang("Apri app in sosta","Open phone app parked")},{lang("Impostazioni","Settings"),lang("Dal telefono in sosta","On phone while parked")},{lang("Connessione","Connection"),d.state==CarDashboard.State.STOPPED||d.state==CarDashboard.State.WAITING?lang("In attesa","Waiting"):d.state==CarDashboard.State.INCOMPLETE?lang("Dati incompleti","Incomplete data"):lang("Dati FAP ricevuti","DPF data received")},{lang("Versione","Version"),"2.2.13-beta"}};
             }
             return new String[][]{{lang("Stato FAP","DPF status"),d.state==CarDashboard.State.REGEN?lang("Possibile ciclo","Possible regen"):d.state==CarDashboard.State.NORMAL?lang("Ciclo non rilevato","No regen detected"):tr(d.status())},{lang("Intasamento","Soot load"),d.clog},{lang("Avanzamento","Progress"),d.progress},{lang("Temperatura","Temperature"),d.temp},{lang("Pressione FAP","DPF pressure"),d.pressure},{lang("Ultimo ciclo","Last cycle"),d.distance}};
         }

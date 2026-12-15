@@ -51,6 +51,16 @@ public final class OilSmoke {
         yes(Double.isNaN(OilProbe.distanceSince(100,200)));
         String h="";for(int i=0;i<70;i++)h=OilProbe.appendPoint(h,i);
         yes(h.split(",").length==60&&h.startsWith("10.0,"));
+        java.util.Map<String,Object> settings=new java.util.HashMap<>();
+        yes(OilProbe.autoInterval(settings)==5000);
+        yes(!OilProbe.autoEnabled(settings));
+        settings.put("oil_read",true);settings.put("oil_auto",true);
+        yes(OilProbe.autoEnabled(settings));
+        settings.put("oil_auto_ms",10000);yes(OilProbe.autoInterval(settings)==10000);
+        settings.put("oil_auto_ms",100);yes(OilProbe.autoInterval(settings)==5000);
+        yes(OilProbe.autoDue(-1,0,5000));
+        yes(!OilProbe.autoDue(1000,5999,5000));yes(OilProbe.autoDue(1000,6000,5000));
+        settings.put("oil_auto_blocked",true);yes(!OilProbe.autoEnabled(settings));
         System.out.println("OilSmoke OK");
     }
 }
