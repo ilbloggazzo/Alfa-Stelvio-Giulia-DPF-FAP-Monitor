@@ -103,6 +103,10 @@ First-party usage analytics use a random pseudonymous identifier to count instal
 ### Anteprima dashboard / Dashboard preview
 
 <!-- dashboard-video-link:start -->
+<div align="center">
+  <img src="docs/images/anteprima-dashboard.gif" alt="Android Auto dashboard animated design preview - simulated data" width="960">
+</div>
+
 [Guarda o scarica il video MP4 / Watch or download the MP4](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/download/v2.2.9-beta/Anteprima_Android_Auto_2.2.8.mp4)
 <!-- dashboard-video-link:end -->
 
