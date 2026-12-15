@@ -1,4 +1,4 @@
-# 2.2.11-beta (51) — Android Auto / Oil CAN
+# 2.2.12-beta (52) — Android Auto / Oil CAN
 
 Build sperimentale, da installare e collaudare prima della pubblicazione. Conserva la dashboard Android Auto della 2.2.8 (griglia e categorie su host API 6+, fallback su host precedenti). La posizione delle schede, le colonne, colori e scroll sono decisi dall'host.
 
@@ -8,6 +8,9 @@ https://github.com/danardi78/Alfaromeo-Giulia-Stelvio-PIDs/blob/main/custompids.
 https://github.com/gaucho1978/BACCAble/issues/41
 
 Il frame deve contenere 8 byte; pressione candidata = ((((byte0 & 1) << 7) | ((byte1 >> 1) & 127)) / 10) bar. Zero non viene presentato come pressione valida perché un segnale non validato può contenere uno zero apparente. Nessun frame, nessuna misura. La compatibilità con un ELM327/Vgate e la corrispondenza con la pressione effettiva non sono dimostrate.
+
+## Restyling 2.2.12
+La grafica mostra anche il primo campione reale come punto, non come una curva inventata; con due o più campioni traccia lo storico manuale. Nessuna modifica alle acquisizioni ECU/CAN o alle protezioni della 2.2.11.
 
 ## Oil Monitor esteso
 - Test 2.2.10 con bypass SGW: 221002 confermato, frame 4B2 ricevuto, pressione candidata 2,6–2,8 bar. Dal medesimo frame, temperatura candidata = ((raw16 & 16320) >> 6) - 40, 56 °C nel log.
