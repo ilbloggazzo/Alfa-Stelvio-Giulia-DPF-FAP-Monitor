@@ -61,6 +61,57 @@ final class OilProbe {
         // Zero with an unvalidated signal cannot establish actual pressure.
         return latest>0?latest:Double.NaN;
     }
+    static final class CanSample {
+        double pressure=Double.NaN, temperature=Double.NaN, min=Double.NaN,max=Double.NaN;
+        int frames=0;
+    }
+    static CanSample sample(String reply){
+        CanSample out=new CanSample();
+        if(reply==null)return out;
+        for(String line:reply.split("[\\r\\n]+")){
+            String s=line.trim().toUpperCase(Locale.ROOT);
+            if(!s.matches("4B2(?: [0-9A-F]{2}){8}")&&!s.matches("4B2[0-9A-F]{16}"))continue;
+            String h=s.replace(" ","").substring(3);
+            int raw=Integer.parseInt(h.substring(0,4),16);
+            double p=((raw&510)>>1)/10.0;
+            int t=(raw&16320)>>6;
+            out.frames++;
+            out.pressure=p>0?p:Double.NaN;
+            out.temperature=t>0&&t<255?t-40:Double.NaN;
+            if(p>0){out.min=Double.isFinite(out.min)?Math.min(out.min,p):p;out.max=Double.isFinite(out.max)?Math.max(out.max,p):p;}
+        }
+        return out;
+    }
+    // Exact positive DID reply only; never infer a measurement from a negative/malformed reply.
+    static double did(String request,String reply,int bytes,double scale){
+        if(reply==null||request==null||!request.matches("22[0-9A-F]{4}")||bytes<1||bytes>3)return Double.NaN;
+        String prefix="62"+request.substring(2);
+        long value=-1;
+        for(String line:reply.toUpperCase(Locale.ROOT).split("[\\r\\n]+")){
+            String s=line.replaceAll("\\s+","");
+            if(s.isEmpty()||s.equals(request))continue;
+            if(!s.matches(prefix+"[0-9A-F]{"+(bytes*2)+"}"))return Double.NaN;
+            long raw=Long.parseLong(s.substring(6),16);
+            if(value>=0&&value!=raw)return Double.NaN;
+            value=raw;
+        }
+        return value>=0?value*scale:Double.NaN;
+    }
+    static double distanceSince(double odo,double last){
+        return Double.isFinite(odo)&&Double.isFinite(last)&&last>0&&odo>=last?odo-last:Double.NaN;
+    }
+    static String formatted(double v,String unit,int decimals){
+        return Double.isFinite(v)?String.format(Locale.ITALIAN,"%."+decimals+"f %s",v,unit):"— "+unit;
+    }
+    static String appendPoint(String previous,double v){
+        if(!Double.isFinite(v))return previous;
+        String[] parts=(previous+Double.toString(v)+",").split(",");
+        return String.join(",",java.util.Arrays.copyOfRange(parts,Math.max(0,parts.length-60),parts.length))+",";
+    }
+    static String history(java.util.Map<String,?> p,String key){
+        Object v=p.get(key);
+        return ExtraSensors.tankProfile(p).equals(p.get("oil_history_profile"))&&v instanceof String?(String)v:"";
+    }
     // Community diesel speed DID 221002 on DA10F1, unsigned 16-bit /124 km/h.
     // Require exact positive zero; missing, malformed, conflicting or negative replies fail closed.
     static boolean stationary(String reply){
@@ -96,10 +147,13 @@ final class OilProbe {
         return value;
     }
     static String canDisplay(java.util.Map<String,?> p,boolean connected,long now){
-        Object stamp=p.get("oil_can_time"),v=p.get("oil_can_value");
+        return display(p,connected,now,"oil_can_value","bar");
+    }
+    static String display(java.util.Map<String,?> p,boolean connected,long now,String key,String unit){
+        Object stamp=p.get("oil_can_time"),v=p.get(key);
         Object epoch=p.get("oil_epoch"),sample=p.get("oil_sample_epoch");
         boolean eligible=Boolean.TRUE.equals(p.get("oil_read"))&&!Boolean.TRUE.equals(p.get("regen_active"))&&!Boolean.TRUE.equals(p.get("dtc_busy"))&&(!(p.get("dtc_request") instanceof Long)||(Long)p.get("dtc_request")==0L)&&ExtraSensors.tankProfile(p).equals(p.get("oil_profile"))&&java.util.Objects.equals(epoch==null?0L:epoch,sample);
-        return eligible&&stamp instanceof Long&&v instanceof String&&fresh(true,connected,(Long)stamp,now)?(String)v:"— bar";
+        return eligible&&stamp instanceof Long&&v instanceof String&&fresh(true,connected,(Long)stamp,now)?(String)v:"— "+unit;
     }
     static boolean fresh(boolean enabled,boolean connected,long stamp,long now){
         return enabled&&connected&&stamp>0&&now>=stamp&&now-stamp<FRESH_MS;

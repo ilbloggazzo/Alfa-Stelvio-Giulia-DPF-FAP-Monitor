@@ -80,6 +80,18 @@ public class MonitorService extends Service {
         MonitorProtocol.initialize(command->cmd(s,command),()->sleep(300));
     }
     private double read(ElmTransport s,String pid,int n,double factor,double offset)throws Exception{return Decoder.read(cmd(s,pid),pid,n,factor,offset);}
+    private boolean oilTestAllowed(long epoch,String profile){
+        return running&&MainActivity.visible&&!MainActivity.diagnosticsVisible&&prefs.getBoolean("oil_read",false)&&epoch==prefs.getLong("oil_epoch",0)&&profile.equals(ExtraSensors.tankProfile(prefs.getAll()))&&!prefs.getBoolean("regen_active",false)&&!prefs.getBoolean("dtc_busy",false)&&prefs.getLong("dtc_request",0)==0;
+    }
+    private boolean oilParked(ElmTransport s,StringBuilder trace)throws Exception{
+        String speed=cmd(s,"221002");
+        trace.append("221002 : ").append(OilProbe.trace(speed)).append('\n');
+        if(!OilProbe.stationary(speed))return false;
+        String raw=cmd(s,"22380B");
+        double progress=OilProbe.did("22380B",raw,2,100.0/65535);
+        trace.append("22380B : ").append(OilProbe.trace(raw)).append('\n');
+        return Double.isFinite(progress)&&(progress<=0.1||progress>=99.9);
+    }
     private void loop(String addr){
         while(running){
             String classicPhase=""; boolean seenAdapter=false; int good=0,bad=0; boolean lowVoltage=false; int lowCount=0; boolean highAnnounced=false; boolean sessionValid=false; boolean lostWhileRunning=false; boolean lossReported=false; boolean resumeAfterDiagnostic=false;
@@ -187,19 +199,40 @@ public class MonitorService extends Service {
                         String profile=ExtraSensors.tankProfile(prefs.getAll());
                         long epoch=prefs.getLong("oil_epoch",0);
                         prefs.edit().remove("oil_can_request").remove("oil_can_time").putBoolean("oil_can_busy",true).putString("oil_can_note","Test in corso").apply();
-                        StringBuilder trace=new StringBuilder();double value=Double.NaN;String note="Nessun frame 4B2 valido o valore zero non verificabile";
+                        StringBuilder trace=new StringBuilder();OilProbe.CanSample oil=new OilProbe.CanSample();double level=Double.NaN,degrade=Double.NaN,since=Double.NaN,next=Double.NaN;boolean complete=false;String note="Nessun campione valido";
                         try{
-                            String speedReply=cmd(s,"221002");
-                            trace.append("221002 : ").append(OilProbe.trace(speedReply)).append('\n');
-                            if(!OilProbe.stationary(speedReply)){note="Test annullato: velocità zero non confermata";}
-                            else if(!running||!MainActivity.visible||!prefs.getBoolean("oil_read",false)||epoch!=prefs.getLong("oil_epoch",0)){note="Test annullato";}
-                            else{
-                                prefs.edit().remove("updated").remove("metrics_updated").remove("pressure_updated").remove("km_time").remove("clog_updated").apply();
-                                value=OilProbe.capture(command->cmd(s,command),()->listenOilCan(s),()->sleep(300),line->trace.append(line).append('\n'));
-                                trace.append(Double.isFinite(value)?String.format(Locale.ITALIAN,"Pressione candidata: %.1f bar",value):"Pressione in bar non disponibile").append('\n');
-                                if(Double.isFinite(value))note="Campione CAN candidato · confrontare con strumento indipendente";
-                                // Do not display old FAP metrics after a protocol reset; next loop refreshes them.
-                                poll.reset();clog=Double.NaN;temp=Double.NaN;km=Double.NaN;pressure=Double.NaN;
+                            if(!oilTestAllowed(epoch,profile)||!oilParked(s,trace)){note="Test annullato: sosta o stato FAP non confermati";}
+                            else {
+                                String[] requests={"22194E","223813","222001","22380E","223810"};
+                                int[] bytes={2,2,3,3,2};
+                                double[] scale={0.1,100.0/65535,0.1,0.1,10.0};
+                                double[] data={Double.NaN,Double.NaN,Double.NaN,Double.NaN,Double.NaN};
+                                long deadline=SystemClock.elapsedRealtime()+15000L;
+                                boolean interrupted=false;
+                                for(int j=0;j<requests.length;j++){
+                                    if(SystemClock.elapsedRealtime()>=deadline)break;
+                                    if(!oilTestAllowed(epoch,profile)||!oilParked(s,trace)||!oilTestAllowed(epoch,profile)){interrupted=true;break;}
+                                    String raw=cmd(s,requests[j]);
+                                    trace.append(requests[j]+" : ").append(OilProbe.trace(raw)).append('\n');
+                                    data[j]=OilProbe.did(requests[j],raw,bytes[j],scale[j]);
+                                }
+                                level=data[0];degrade=data[1];since=OilProbe.distanceSince(data[2],data[3]);next=data[4];
+                                if(!interrupted&&oilTestAllowed(epoch,profile)&&oilParked(s,trace)&&oilTestAllowed(epoch,profile)){
+                                    prefs.edit().remove("updated").remove("metrics_updated").remove("pressure_updated").remove("km_time").remove("clog_updated").apply();
+                                    String[] rawCan={null};
+                                    OilProbe.capture(command->cmd(s,command),()->{rawCan[0]=listenOilCan(s);return rawCan[0];},()->sleep(300),line->trace.append(line).append('\n'));
+                                    oil=OilProbe.sample(rawCan[0]);
+                                    poll.reset();clog=Double.NaN;temp=Double.NaN;km=Double.NaN;pressure=Double.NaN;
+                                    complete=true;
+                                    note="Campioni sperimentali · verificare con strumento indipendente";
+                                }else note="Test interrotto: sosta o stato FAP non confermati";
+                                trace.append("Pressione candidata: ").append(OilProbe.formatted(oil.pressure,"bar",1)).append('\n');
+                                trace.append("Temperatura candidata: ").append(OilProbe.formatted(oil.temperature,"°C",0)).append('\n');
+                                trace.append("Min / max CAN: ").append(OilProbe.formatted(oil.min,"bar",1)).append(" / ").append(OilProbe.formatted(oil.max,"bar",1)).append('\n');
+                                trace.append("Livello candidato: ").append(OilProbe.formatted(level,"mm",1)).append('\n');
+                                trace.append("Degrado candidato: ").append(OilProbe.formatted(degrade,"%",1)).append('\n');
+                                trace.append("Km dal cambio: ").append(OilProbe.formatted(since,"km",0)).append('\n');
+                                trace.append("Km al cambio: ").append(OilProbe.formatted(next,"km",0)).append('\n');
                             }
                         }catch(Exception e){
                             note="Test interrotto · recupero connessione FAP";
@@ -208,8 +241,20 @@ public class MonitorService extends Service {
                             throw e;
                         }finally{
                             SharedPreferences.Editor ed=prefs.edit().putBoolean("oil_can_busy",false).putString("oil_can_note",note).putLong("oil_attempt_time",System.currentTimeMillis()).putString("oil_trace",trace.toString());
-                            if(running&&prefs.getBoolean("oil_read",false)&&epoch==prefs.getLong("oil_epoch",0)&&profile.equals(ExtraSensors.tankProfile(prefs.getAll()))&&Double.isFinite(value)){
-                                ed.putString("oil_can_value",String.format(Locale.ITALIAN,"%.1f bar",value)).putString("oil_profile",profile).putLong("oil_sample_epoch",epoch).putLong("oil_can_time",System.currentTimeMillis());
+                            if(complete&&oilTestAllowed(epoch,profile)){
+                                ed.putString("oil_can_value",OilProbe.formatted(oil.pressure,"bar",1))
+                                    .putString("oil_can_temp",OilProbe.formatted(oil.temperature,"°C",0))
+                                    .putString("oil_level",OilProbe.formatted(level,"mm",1))
+                                    .putString("oil_degrade",OilProbe.formatted(degrade,"%",1))
+                                    .putString("oil_since",OilProbe.formatted(since,"km",0))
+                                    .putString("oil_next",OilProbe.formatted(next,"km",0))
+                                    .putString("oil_min",OilProbe.formatted(oil.min,"bar",1))
+                                    .putString("oil_max",OilProbe.formatted(oil.max,"bar",1))
+                                    .putString("oil_profile",profile).putLong("oil_sample_epoch",epoch).putLong("oil_can_time",System.currentTimeMillis());
+                                java.util.Map<String,?> old=prefs.getAll();
+                                ed.putString("oil_history_profile",profile)
+                                    .putString("oil_pressure_history",OilProbe.appendPoint(OilProbe.history(old,"oil_pressure_history"),oil.pressure))
+                                    .putString("oil_temperature_history",OilProbe.appendPoint(OilProbe.history(old,"oil_temperature_history"),oil.temperature));
                             }
                             ed.apply();
                         }

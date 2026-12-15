@@ -39,6 +39,18 @@ public final class OilSmoke {
         yes(OilProbe.stationary("6210020000\r6210020000"));
         for(String bad:new String[]{"","NO DATA","7F0111","7F2231","6210020001","621002007C","62100200","621002000000","410D00","6210020000\r6210020001","6210020000\r7F2231","221002"})yes(!OilProbe.stationary(bad));
         yes(!OilProbe.stationary(null));
+        OilProbe.CanSample can=OilProbe.sample("4B2 18 34 1D 40 00 00 00 00\r4B2 18 38 1D 40 00 00 00 00\r4B2 18 34");
+        yes(can.frames==2&&Math.abs(can.pressure-2.8)<1e-9&&Math.abs(can.min-2.6)<1e-9&&Math.abs(can.max-2.8)<1e-9&&can.temperature==56);
+        yes(Double.isNaN(OilProbe.sample("NO DATA").temperature));
+        yes(Double.isNaN(OilProbe.sample("4B2 00 00 00 00 00 00 00 00").pressure));
+        yes(Math.abs(OilProbe.did("22194E","62 19 4E 02 94",2,.1)-66)<1e-9);
+        yes(Math.abs(OilProbe.did("223813","6238131EB8",2,100.0/65535)-12)<.01);
+        yes(OilProbe.did("223810","6238100064",2,10)==1000);
+        for(String bad:new String[]{"7F2231","NO DATA","62194E","62194E029400","62194E0294\r62194E0295","62194E0294\r7F2231"})yes(Double.isNaN(OilProbe.did("22194E",bad,2,.1)));
+        yes(OilProbe.distanceSince(20000,15000)==5000);
+        yes(Double.isNaN(OilProbe.distanceSince(100,200)));
+        String h="";for(int i=0;i<70;i++)h=OilProbe.appendPoint(h,i);
+        yes(h.split(",").length==60&&h.startsWith("10.0,"));
         System.out.println("OilSmoke OK");
     }
 }
