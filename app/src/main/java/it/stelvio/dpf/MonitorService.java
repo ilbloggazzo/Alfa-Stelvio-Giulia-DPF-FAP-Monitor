@@ -189,10 +189,9 @@ public class MonitorService extends Service {
                         prefs.edit().remove("oil_can_request").remove("oil_can_time").putBoolean("oil_can_busy",true).putString("oil_can_note","Test in corso").apply();
                         StringBuilder trace=new StringBuilder();double value=Double.NaN;String note="Nessun frame 4B2 valido o valore zero non verificabile";
                         try{
-                            String speedReply=cmd(s,"010D");
-                            double speed=ExtraSensors.mode01(speedReply,"0D",1,1,0);
-                            trace.append("010D : ").append(OilProbe.trace(speedReply)).append('\n');
-                            if(speed!=0.0){note="Test annullato: velocità zero non confermata";}
+                            String speedReply=cmd(s,"221002");
+                            trace.append("221002 : ").append(OilProbe.trace(speedReply)).append('\n');
+                            if(!OilProbe.stationary(speedReply)){note="Test annullato: velocità zero non confermata";}
                             else if(!running||!MainActivity.visible||!prefs.getBoolean("oil_read",false)||epoch!=prefs.getLong("oil_epoch",0)){note="Test annullato";}
                             else{
                                 prefs.edit().remove("updated").remove("metrics_updated").remove("pressure_updated").remove("km_time").remove("clog_updated").apply();
