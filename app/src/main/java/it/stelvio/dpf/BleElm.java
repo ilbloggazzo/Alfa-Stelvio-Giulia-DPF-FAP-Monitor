@@ -64,5 +64,35 @@ final class BleElm implements ElmTransport {
         long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);StringBuilder out=new StringBuilder();
         while(!closed){long remaining=end-System.nanoTime();if(remaining<=0)break;Integer b=bytes.poll(remaining,TimeUnit.NANOSECONDS);if(b==null)break;if(b<0)throw new IOException("BLE disconnesso");if(b=='>')return out.toString();out.append((char)b.intValue());if(out.length()>8192)throw new IOException("Risposta troppo lunga");}throw new IOException("Timeout risposta ELM327");
     }
+    // Bounded passive monitor: one serialized UART exchange; do not send a new command before prompt.
+    private void writeMonitorBytes(byte[] data)throws Exception{
+        BluetoothGatt g=gatt;BluetoothGattCharacteristic c=tx;
+        if(closed||g==null||c==null)throw new IOException("BLE non connesso");
+        int type=(c.getProperties()&BluetoothGattCharacteristic.PROPERTY_WRITE)!=0?BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT:BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE;
+        CompletableFuture<Void> w=new CompletableFuture<>();written=w;
+        try{
+            boolean ok;if(Build.VERSION.SDK_INT>=33)ok=g.writeCharacteristic(c,data,type)==BluetoothStatusCodes.SUCCESS;else{c.setWriteType(type);c.setValue(data);ok=g.writeCharacteristic(c);}
+            if(!ok)throw new IOException("Invio BLE fallito");
+            w.get(4,TimeUnit.SECONDS);
+        }finally{written=null;}
+    }
+    @Override public synchronized String listenOilCan()throws Exception{
+        if(closed||bytes.contains(-1))throw new IOException("BLE disconnesso");
+        bytes.clear();writeMonitorBytes("ATMA\r".getBytes(StandardCharsets.US_ASCII));
+        long until=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(700);
+        boolean stopped=false;StringBuilder out=new StringBuilder();
+        while(!closed){
+            long left=until-System.nanoTime();
+            if(left<=0){
+                if(stopped)throw new IOException("Prompt CAN non ricevuto");
+                writeMonitorBytes(new byte[]{32});stopped=true;until=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);continue;
+            }
+            Integer b=bytes.poll(Math.min(left,TimeUnit.MILLISECONDS.toNanos(50)),TimeUnit.NANOSECONDS);
+            if(b==null)continue;if(b<0)throw new IOException("BLE disconnesso");
+            if(b=='>')return out.toString();
+            if(out.length()<8192)out.append((char)b.intValue());
+        }
+        throw new IOException("Monitor CAN interrotto");
+    }
     @Override public void close(){closed=true;fail("BLE chiuso");BluetoothGatt g=gatt;gatt=null;if(g!=null){try{g.disconnect();}catch(Exception ignored){}try{g.close();}catch(Exception ignored){}}}
 }
