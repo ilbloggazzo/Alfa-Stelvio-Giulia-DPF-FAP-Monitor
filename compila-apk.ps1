@@ -50,10 +50,20 @@ try {
     Write-Host "Chiave di firma: $key"
     $paypalFile = Join-Path $PSScriptRoot 'app\src\main\assets\paypal_link.txt'
     [System.IO.File]::WriteAllText($paypalFile,'https://paypal.me/stefanobruno92',(New-Object System.Text.UTF8Encoding($false)))
+    Write-Host 'Test decodifica CAN e ripristino protocollo (simulati)...'
+    $testDir = Join-Path $PSScriptRoot 'build\oil-smoke'
+    New-Item -ItemType Directory -Force $testDir | Out-Null
+    $srcDir = Join-Path $PSScriptRoot 'app\src\main\java\it\stelvio\dpf'
+    $classes = @('Decoder','CarReading','PollSchedule','ExtraSensors','MonitorProtocol','OilProbe') | ForEach-Object { Join-Path $srcDir ($_+'.java') }
+    $test = Join-Path $PSScriptRoot 'tests\OilSmoke.java'
+    & (Join-Path $java.Directory.FullName 'javac.exe') '-encoding' 'UTF-8' '-d' $testDir @classes $test
+    if ($LASTEXITCODE -ne 0) { throw 'Compilazione test Oil Monitor non riuscita.' }
+    & $java.FullName '-cp' $testDir 'it.stelvio.dpf.OilSmoke'
+    if ($LASTEXITCODE -ne 0) { throw 'Test Oil Monitor non superato.' }
     Write-Host 'Compilazione APK debug...'
     & $gradle --no-daemon "-PexistingDebugKey=$key" assembleDebug
     if ($LASTEXITCODE -ne 0) { throw 'Gradle ha restituito un errore.' }
-    $apk = Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.8-beta-AA.apk'
+    $apk = Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.9-beta-OilCAN.apk'
     Copy-Item 'app\build\outputs\apk\debug\app-debug.apk' $apk -Force
     & (Join-Path $sdk 'build-tools\35.0.0\apksigner.bat') verify --verbose --print-certs $apk
     if ($LASTEXITCODE -ne 0) { Remove-Item $apk; throw 'Firma APK non valida.' }
