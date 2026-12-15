@@ -100,15 +100,13 @@ First-party usage analytics use a random pseudonymous identifier to count instal
   <p><em>Diagnostica OBD · schermata reale v2.2.1, ritagliata per privacy / real earlier-version screenshot, cropped for privacy</em></p>
 </div>
 
-<div align="center">
-  <img src="docs/images/android-auto.webp" alt="Real Android Auto dashboard on Alfa Romeo Stelvio showing live DPF monitoring" width="480">
-  <p><em>Android Auto · foto reale sulla Stelvio durante il monitoraggio FAP, ritagliata per privacy / real in-car photo during DPF monitoring, cropped for privacy</em></p>
-</div>
+### Anteprima dashboard / Dashboard preview
 
-<div align="center">
-  <img src="docs/images/android-auto-2.2.9-preview.webp" alt="Concept preview of the 2.2.9 beta Android Auto dashboard on Stelvio, simulated data" width="640">
-  <p><em>Anteprima grafica 2.2.9 beta · dati simulati, resa effettiva da collaudare / design preview, simulated data, actual layout pending vehicle testing.</em></p>
-</div>
+<!-- dashboard-video-link:start -->
+Video dimostrativo in preparazione per la release [2.2.9-beta](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/tag/v2.2.9-beta). / Demo video pending upload.
+<!-- dashboard-video-link:end -->
+
+*Anteprima grafica con dati simulati; la resa effettiva dipende dall'host Android Auto. / Design preview with simulated data; actual layout depends on the Android Auto host.*
 
 Screenshot aggiornati della dashboard sul telefono: da aggiungere dopo il collaudo. / Updated phone dashboard screenshots: pending field testing.
 
