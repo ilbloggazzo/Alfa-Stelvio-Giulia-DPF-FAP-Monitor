@@ -1,1 +1,1 @@
-2.2.8-beta: nuova dashboard Android Auto sperimentale a griglia e schede orizzontali (host API 6+). Oil Monitor diesel: prova stato pressione e posizione pompa, codici ECU non validati, non valori in bar; disattivato di default. Bluetooth 3.0 ancora da collaudare. Non sostituisce le spie originali.
+2.2.9-beta: dashboard Android Auto sperimentale a griglia e categorie; Oil Monitor CAN 4B2 con test manuale a vettura ferma, lettura candidata in bar non ancora validata. Disattivato di default. Non sostituisce le spie originali. Bluetooth 3.0 da collaudare.
