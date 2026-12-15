@@ -103,7 +103,7 @@ First-party usage analytics use a random pseudonymous identifier to count instal
 ### Anteprima dashboard / Dashboard preview
 
 <!-- dashboard-video-link:start -->
-Video dimostrativo in preparazione per la release [2.2.9-beta](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/tag/v2.2.9-beta). / Demo video pending upload.
+[Guarda o scarica il video MP4 / Watch or download the MP4](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/download/v2.2.9-beta/Anteprima_Android_Auto_2.2.8.mp4)
 <!-- dashboard-video-link:end -->
 
 *Anteprima grafica con dati simulati; la resa effettiva dipende dall'host Android Auto. / Design preview with simulated data; actual layout depends on the Android Auto host.*
