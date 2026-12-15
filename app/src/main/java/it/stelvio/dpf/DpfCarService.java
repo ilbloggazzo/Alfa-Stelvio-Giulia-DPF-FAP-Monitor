@@ -124,7 +124,11 @@ public final class DpfCarService extends CarAppService {
             ItemList.Builder items=new ItemList.Builder();
             for(int i=0;i<Math.min(data.length,Math.max(1,limit));i++)items.addItem(new GridItem.Builder().setTitle(data[i][0]).setText(data[i][1]).setImage(icon(images[i])).build());
             GridTemplate grid=new GridTemplate.Builder().setSingleList(items.build()).build();
-            return new TabTemplate.Builder(id->{if(!id.equals(activeTab)){activeTab=id;invalidate();}})
+            return new TabTemplate.Builder(new TabTemplate.TabCallback() {
+                    @Override public void onTabSelected(@NonNull String id) {
+                        if(!id.equals(activeTab)){activeTab=id;invalidate();}
+                    }
+                })
                 .setHeaderAction(Action.APP_ICON)
                 .addTab(tab("fap",lang("FAP","DPF"),R.drawable.ic_nav_monitor))
                 .addTab(tab("stats",lang("Statistiche","Stats"),R.drawable.ic_nav_stats))
