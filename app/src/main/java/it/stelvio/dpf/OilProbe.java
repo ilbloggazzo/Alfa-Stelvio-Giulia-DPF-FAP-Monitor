@@ -61,6 +61,19 @@ final class OilProbe {
         // Zero with an unvalidated signal cannot establish actual pressure.
         return latest>0?latest:Double.NaN;
     }
+    // Community diesel speed DID 221002 on DA10F1, unsigned 16-bit /124 km/h.
+    // Require exact positive zero; missing, malformed, conflicting or negative replies fail closed.
+    static boolean stationary(String reply){
+        if(reply==null)return false;
+        boolean zero=false;
+        for(String line:reply.toUpperCase(Locale.ROOT).split("[\\r\\n]+")){
+            String s=line.replaceAll("\\s+","");
+            if(s.isEmpty()||s.equals("221002"))continue;
+            if(!s.equals("6210020000"))return false;
+            zero=true;
+        }
+        return zero;
+    }
     interface Listen {String run() throws Exception;}
     static double capture(MonitorProtocol.Exchange cmd,Listen listen,MonitorProtocol.Pause pause,java.util.function.Consumer<String> trace)throws Exception{
         boolean supported=true;
