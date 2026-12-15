@@ -35,6 +35,10 @@ public final class OilSmoke {
             try{OilProbe.capture(c->{sequence.add(c);return "OK";},()->{throw new java.io.IOException("No prompt");},()->{},line->{});throw new AssertionError("Expected transport failure");}
             catch(java.io.IOException expected){yes(!sequence.contains("ATZ"));}
         }catch(Exception e){throw new AssertionError(e);}
+        yes(OilProbe.stationary("62 10 02 00 00\r"));
+        yes(OilProbe.stationary("6210020000\r6210020000"));
+        for(String bad:new String[]{"","NO DATA","7F0111","7F2231","6210020001","621002007C","62100200","621002000000","410D00","6210020000\r6210020001","6210020000\r7F2231","221002"})yes(!OilProbe.stationary(bad));
+        yes(!OilProbe.stationary(null));
         System.out.println("OilSmoke OK");
     }
 }
