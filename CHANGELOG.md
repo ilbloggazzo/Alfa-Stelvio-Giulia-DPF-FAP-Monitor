@@ -1,3 +1,6 @@
+# 2.2.14-beta — Oil Monitor in dashboard e icone FAP
+- VersionCode 54. Scheda olio condizionale sotto AdBlue, sei valori condivisi con Motore senza interrogazioni aggiuntive, stato e età dei campioni, collegamento Dettagli. Icone per i quattro riquadri FAP. Nessun dato simulato o scaduto mostrato come corrente. Modalità automatica sperimentale 2.2.13 invariata.
+
 # 2.2.13-beta — Oil Monitor automatico sperimentale
 - VersionCode 53. Pressione e temperatura automatiche tramite cattura CAN passiva serializzata; intervallo minimo configurabile 5/10/15/30/60 s (default 5), con priorità FAP. Attivazione separata, off di default. Blocco in caso di errori o ripristino lento. Nessuna garanzia di campionamento esatto o continuo. Livello e manutenzione ancora manuali. Non pubblicare prima del collaudo.
 

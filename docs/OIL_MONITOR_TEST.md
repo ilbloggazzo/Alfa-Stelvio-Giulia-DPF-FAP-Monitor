@@ -1,4 +1,4 @@
-# 2.2.13-beta (53) — Android Auto / Oil CAN
+# 2.2.14-beta (54) — Android Auto / Oil CAN
 
 Build sperimentale, da installare e collaudare prima della pubblicazione. Conserva la dashboard Android Auto della 2.2.8 (griglia e categorie su host API 6+, fallback su host precedenti). La posizione delle schede, le colonne, colori e scroll sono decisi dall'host.
 
@@ -8,6 +8,9 @@ https://github.com/danardi78/Alfaromeo-Giulia-Stelvio-PIDs/blob/main/custompids.
 https://github.com/gaucho1978/BACCAble/issues/41
 
 Il frame deve contenere 8 byte; pressione candidata = ((((byte0 & 1) << 7) | ((byte1 >> 1) & 127)) / 10) bar. Zero non viene presentato come pressione valida perché un segnale non validato può contenere uno zero apparente. Nessun frame, nessuna misura. La compatibilità con un ELM327/Vgate e la corrispondenza con la pressione effettiva non sono dimostrate.
+
+## Dashboard 2.2.14
+- Oil Monitor abilitato: scheda sotto AdBlue, sei dati e link Dettagli verso Motore. Disabilitato: tutta la scheda (incluso margine) scompare. Le due pagine condividono la stessa validità dei campioni; nessun nuovo polling. Verificare tema chiaro/scuro, assenza dati, rigenerazione, disconnessione e leggibilità dei riquadri. I quattro riquadri FAP hanno icone distinte.
 
 ## Modalità automatica 2.2.13 (sperimentale)
 - In Impostazioni, attivare Oil Monitor e separatamente Pressione e temperatura automatiche. Intervallo minimo dopo ogni cattura: 5 s (default), 10, 15, 30 o 60 s. La frequenza effettiva comprende il tempo di ripristino e le letture FAP prioritarie.
