@@ -1,3 +1,6 @@
+# 2.2.15-beta — Fix compilation
+- Fix duplicate labels variable in oil interval dialog; same Android Auto artwork as 2.2.14.
+
 # 2.2.14-beta — Android Auto artwork experiment
 - VersionCode 54. Rounded dark artwork, Alfa red icons and percentage arcs using existing host-compatible grid. Host controls placement, sizing and split screen. No OBD changes. Not a free-form dashboard.
 

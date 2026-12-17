@@ -1,1 +1,2 @@
-2.2.14-beta: anteprima grafica Android Auto con icone su riquadri scuri arrotondati e indicatori circolari FAP/batteria. Layout e dimensioni restano gestiti dall'host; non è una dashboard custom a schermo libero. Base 2.2.13, acquisizioni invariate. Build e collaudo necessari.
+2.2.15-beta: anteprima grafica Android Auto con icone su riquadri scuri arrotondati e indicatori circolari FAP/batteria. Layout e dimensioni restano gestiti dall'host; non è una dashboard custom a schermo libero. Base 2.2.13, acquisizioni invariate. Build e collaudo necessari.
+Corretto conflitto nome variabile nella finestra frequenza olio.
