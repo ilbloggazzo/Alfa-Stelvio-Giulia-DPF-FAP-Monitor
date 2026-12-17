@@ -1,7 +1,7 @@
 ﻿param([string]$ApkPath, [string]$SdkPath)
 $ErrorActionPreference = 'Stop'
 if (!$SdkPath) { $SdkPath = Join-Path $env:LOCALAPPDATA 'StelvioDPF-Build\android-sdk' }
-if (!$ApkPath) { $ApkPath = Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.12-beta-OilCAN.apk' }
+if (!$ApkPath) { $ApkPath = Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.14-beta-AA-Dashboard.apk' }
 if (!(Test-Path -LiteralPath $ApkPath -PathType Leaf)) { throw "APK non trovato: $ApkPath. Compila prima con COMPILA_APK.bat." }
 $ApkPath = (Resolve-Path -LiteralPath $ApkPath).Path
 $signer = Join-Path $SdkPath 'build-tools\35.0.0\apksigner.bat'
