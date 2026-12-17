@@ -120,10 +120,23 @@ public final class DpfCarService extends CarAppService {
         private Tab tab(String id,String title,int res){return new Tab.Builder().setContentId(id).setTitle(title).setIcon(icon(res)).build();}
         private Template tabbed(CarDashboard d){
             String[][] data=tiles(d);int[] images=tileIcons();
-            int limit=getCarContext().getCarService(ConstraintManager.class).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_GRID);
-            ItemList.Builder items=new ItemList.Builder();
-            for(int i=0;i<Math.min(data.length,Math.max(1,limit));i++)items.addItem(new GridItem.Builder().setTitle(data[i][0]).setText(data[i][1]).setImage(icon(images[i])).build());
-            GridTemplate grid=new GridTemplate.Builder().setSingleList(items.build()).build();
+            android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(720,480,android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas=new android.graphics.Canvas(bitmap);
+            android.graphics.Paint p=new android.graphics.Paint(3);
+            int cols=2, rows=(data.length+1)/2;
+            float w=360f,h=480f/rows;
+            for(int i=0;i<data.length;i++){
+                float x=(i%cols)*w+8,y=(i/cols)*h+8;
+                p.setColor(0xff202124);canvas.drawRoundRect(x,y,x+w-16,y+h-16,18,18,p);
+                android.graphics.drawable.Drawable glyph=androidx.core.content.ContextCompat.getDrawable(getCarContext(),images[i]);
+                if(glyph!=null){glyph=glyph.mutate();glyph.setTint(0xffe53935);glyph.setBounds((int)x+14,(int)y+12,(int)x+54,(int)y+52);glyph.draw(canvas);}
+                p.setColor(0xffcccccc);p.setTextSize(24);drawFit(canvas,p,data[i][0],x+65,y+39,w-90);
+                p.setColor(0xffffffff);p.setTextSize(38);drawFit(canvas,p,data[i][1],x+16,y+h-40,w-48);
+            }
+            Pane.Builder panel=new Pane.Builder().setImage(new CarIcon.Builder(IconCompat.createWithBitmap(bitmap)).build());
+            for(int i=0;i<Math.min(data.length,Math.min(2,getCarContext().getCarService(ConstraintManager.class).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PANE)));i++)
+                panel.addRow(new Row.Builder().setTitle(data[i][0]).addText(data[i][1]).build());
+            PaneTemplate grid=new PaneTemplate.Builder(panel.build()).build();
             return new TabTemplate.Builder(new TabTemplate.TabCallback() {
                     @Override public void onTabSelected(@NonNull String id) {
                         if(!id.equals(activeTab)){activeTab=id;invalidate();}
@@ -135,6 +148,11 @@ public final class DpfCarService extends CarAppService {
                 .addTab(tab("engine",lang("Motore","Engine"),R.drawable.ic_nav_motor))
                 .addTab(tab("info",lang("Altro","More"),R.drawable.ic_nav_settings))
                 .setTabContents(new TabContents.Builder(grid).build()).setActiveTabContentId(activeTab).build();
+        }
+        private void drawFit(android.graphics.Canvas c,android.graphics.Paint p,String text,float x,float y,float max){
+            float width=p.measureText(text);
+            if(width>max)p.setTextSize(p.getTextSize()*max/width);
+            c.drawText(text,x,y,p);
         }
         private CarIcon batteryIcon(double pct){return new CarIcon.Builder(IconCompat.createWithBitmap(BatteryGlyph.bitmap(pct))).build();}
         private CarIcon icon(int res) {
