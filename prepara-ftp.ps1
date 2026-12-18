@@ -1,7 +1,7 @@
 ﻿param([string]$ApkPath, [string]$SdkPath)
 $ErrorActionPreference = 'Stop'
 if (!$SdkPath) { $SdkPath = Join-Path $env:LOCALAPPDATA 'StelvioDPF-Build\android-sdk' }
-if (!$ApkPath) { $ApkPath = Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.12-beta-OilCAN.apk' }
+if (!$ApkPath) { $ApkPath = Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.21.apk' }
 if (!(Test-Path -LiteralPath $ApkPath -PathType Leaf)) { throw "APK non trovato: $ApkPath. Compila prima con COMPILA_APK.bat." }
 $ApkPath = (Resolve-Path -LiteralPath $ApkPath).Path
 $signer = Join-Path $SdkPath 'build-tools\35.0.0\apksigner.bat'
@@ -10,7 +10,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Firma APK non valida.' }
 $hash = (Get-FileHash -LiteralPath $ApkPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $code = $null; $name = $null
 # AGP output metadata is used only if the matching build output is byte-identical.
-$dir = Join-Path $PSScriptRoot 'app\build\outputs\apk\debug'
+$dir = Join-Path $PSScriptRoot 'app\build\outputs\apk\release'
 $meta = Join-Path $dir 'output-metadata.json'
 if (Test-Path -LiteralPath $meta -PathType Leaf) {
     try {

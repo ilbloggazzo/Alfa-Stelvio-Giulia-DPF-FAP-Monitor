@@ -1,16 +1,11 @@
 @echo off
 cd /d "%~dp0"
-if not exist "%~dp0compila-apk.ps1" (
- echo Estrarre tutti i file dello ZIP prima di avviare.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0compila-apk.ps1"
+if errorlevel 1 (
+ echo Errore di compilazione. Leggi il messaggio qui sopra.
  pause
  exit /b 1
 )
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0compila-apk.ps1"
-set "RC=%ERRORLEVEL%"
-if "%RC%"=="2" (
- echo APK compilato. Preparazione FTP da riprovare con PREPARA_FTP.bat.
-) else if not "%RC%"=="0" (
- echo Compilazione non riuscita. Leggere il messaggio di errore.
-)
+echo APK pronto in questa cartella: Stelvio_Giulia_DPF_FAP_Monitor_2.2.21.apk
+explorer.exe /select,"%~dp0Stelvio_Giulia_DPF_FAP_Monitor_2.2.21.apk"
 pause
-exit /b %RC%

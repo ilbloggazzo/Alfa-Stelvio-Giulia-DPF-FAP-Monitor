@@ -125,17 +125,36 @@ final class OilProbe {
         }
         return zero;
     }
+    static final long AUTO_DEFAULT_MS=5000L,AUTO_WINDOW_MS=8000L,MANUAL_DATA_MS=600000L;
+    static long autoInterval(java.util.Map<String,?> p){
+        Object v=p.get("oil_auto_ms");
+        if(v instanceof Integer){int n=(Integer)v;if(n==5000||n==10000||n==15000||n==30000||n==60000)return n;}
+        return AUTO_DEFAULT_MS;
+    }
+    static boolean autoDue(long last,long now,long interval){
+        return last<0||now>=last&&now-last>=interval;
+    }
+    static boolean autoEnabled(java.util.Map<String,?> p){
+        return Boolean.TRUE.equals(p.get("oil_read"))&&Boolean.TRUE.equals(p.get("oil_auto"))&&!Boolean.TRUE.equals(p.get("oil_auto_blocked"));
+    }
+    static boolean manualField(String key){
+        return "oil_level".equals(key)||"oil_degrade".equals(key)||"oil_since".equals(key)||"oil_next".equals(key);
+    }
     interface Listen {String run() throws Exception;}
     static double capture(MonitorProtocol.Exchange cmd,Listen listen,MonitorProtocol.Pause pause,java.util.function.Consumer<String> trace)throws Exception{
+        return capture(cmd,listen,pause,trace,()->true);
+    }
+    static double capture(MonitorProtocol.Exchange cmd,Listen listen,MonitorProtocol.Pause pause,java.util.function.Consumer<String> trace,java.util.function.BooleanSupplier gate)throws Exception{
         boolean supported=true;
         // Temporary protocol, then silent CAN monitor only. No raw CAN transmission.
         for(String command:new String[]{"ATTP6","ATCSM1","ATCAF0","ATH1","ATD0","ATS1","ATCRA4B2"}){
+            if(!gate.getAsBoolean()){supported=false;break;}
             String r=cmd.command(command);
             trace.accept(command+" : "+trace(r));
             if(r==null||!r.trim().equalsIgnoreCase("OK")){supported=false;break;}
         }
         double value=Double.NaN;
-        if(supported){
+        if(supported&&gate.getAsBoolean()){
             String reply=listen.run();
             trace.accept("ATMA : "+trace(reply));
             value=canPressure(reply);
@@ -150,10 +169,12 @@ final class OilProbe {
         return display(p,connected,now,"oil_can_value","bar");
     }
     static String display(java.util.Map<String,?> p,boolean connected,long now,String key,String unit){
-        Object stamp=p.get("oil_can_time"),v=p.get(key);
-        Object epoch=p.get("oil_epoch"),sample=p.get("oil_sample_epoch");
-        boolean eligible=Boolean.TRUE.equals(p.get("oil_read"))&&!Boolean.TRUE.equals(p.get("regen_active"))&&!Boolean.TRUE.equals(p.get("dtc_busy"))&&(!(p.get("dtc_request") instanceof Long)||(Long)p.get("dtc_request")==0L)&&ExtraSensors.tankProfile(p).equals(p.get("oil_profile"))&&java.util.Objects.equals(epoch==null?0L:epoch,sample);
-        return eligible&&stamp instanceof Long&&v instanceof String&&fresh(true,connected,(Long)stamp,now)?(String)v:"— "+unit;
+        boolean manual=manualField(key);
+        Object stamp=p.get(manual?"oil_manual_time":"oil_can_time"),v=p.get(key);
+        Object epoch=p.get("oil_epoch"),sample=p.get(manual?"oil_manual_epoch":"oil_sample_epoch");
+        boolean eligible=Boolean.TRUE.equals(p.get("oil_read"))&&!Boolean.TRUE.equals(p.get("regen_active"))&&!Boolean.TRUE.equals(p.get("dtc_busy"))&&(!(p.get("dtc_request") instanceof Long)||(Long)p.get("dtc_request")==0L)&&ExtraSensors.tankProfile(p).equals(p.get(manual?"oil_manual_profile":"oil_profile"))&&java.util.Objects.equals(epoch==null?0L:epoch,sample);
+        long limit=manual?MANUAL_DATA_MS:Boolean.TRUE.equals(p.get("oil_can_auto_sample"))?Math.max(FRESH_MS,2*autoInterval(p)+15000L):FRESH_MS;
+        return eligible&&stamp instanceof Long&&v instanceof String&&PollSchedule.fresh(true,connected,(Long)stamp,now,limit)?(String)v:"— "+unit;
     }
     static boolean fresh(boolean enabled,boolean connected,long stamp,long now){
         return enabled&&connected&&stamp>0&&now>=stamp&&now-stamp<FRESH_MS;

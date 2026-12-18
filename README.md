@@ -3,17 +3,19 @@
   <h1>Alfa Stelvio / Giulia DPF &amp; FAP Monitor</h1>
   <p><strong>Rosso Alfa Pro</strong> · Android · OBD-II · DPF monitoring</p>
   <p>Monitoraggio intelligente del filtro antiparticolato / Diesel particulate filter monitoring</p>
-  <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/download/v2.2.6/Stelvio_Giulia_DPF_FAP_Monitor_2.2.6.apk"><img alt="Download APK 2.2.6 beta" src="https://img.shields.io/badge/DOWNLOAD_APK-2.2.6_BETA-C72535?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
-  <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/download/v2.2.12-beta/Stelvio_Giulia_DPF_FAP_Monitor_2.2.12-beta-OilCAN.apk"><img alt="Download APK 2.2.12 beta" src="https://img.shields.io/badge/DOWNLOAD_APK-2.2.12_BETA-orange?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
-  <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/tag/v2.2.9-beta"><img alt="Experimental APK 2.2.9 beta" src="https://img.shields.io/badge/EXPERIMENTAL_APK-2.2.9_BETA-orange?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/raw/refs/heads/release/2.2.21/download/Stelvio_Giulia_DPF_FAP_Monitor_2.2.21.apk"><img alt="Download APK 2.2.21" src="https://img.shields.io/badge/DOWNLOAD_APK-2.2.21-C72535?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+
+
   <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases"><img alt="All releases" src="https://img.shields.io/badge/ALL_RELEASES-GitHub-24292f?style=for-the-badge&amp;logo=github"></a>
-  <p><img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84"> <img alt="Beta" src="https://img.shields.io/badge/Status-Beta-orange"> <img alt="GPL-3.0-only" src="https://img.shields.io/badge/License-GPL--3.0--only-blue"></p>
+  <p><img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84"> <img alt="2.2.21" src="https://img.shields.io/badge/Version-2.2.21-blue"> <img alt="GPL-3.0-only" src="https://img.shields.io/badge/License-GPL--3.0--only-blue"></p>
   <p><a href="#italiano">Italiano</a> · <a href="#english">English</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/issues">Issues</a></p>
 </div>
 
-> **2.2.12-beta — Oil Monitor Pro · sorgenti aggiornati / updated source code.** APK 2.2.12 disponibile come pre-release sperimentale; collaudo della nuova grafica ancora necessario. / 2.2.12 APK available as an experimental pre-release; the refreshed UI still requires testing.
+> **[APK 2.2.21](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/raw/refs/heads/release/2.2.21/download/Stelvio_Giulia_DPF_FAP_Monitor_2.2.21.apk) · Android Auto 3 × 2**
 >
-> La 2.2.11 ha ricevuto risposte valide per tutti i parametri olio su Stelvio 2.2 diesel con bypass SGW; la corrispondenza delle misure con uno strumento indipendente e la compatibilità senza bypass restano da verificare. / The 2.2.11 received valid replies for all oil parameters on a Stelvio 2.2 diesel with SGW bypass; measurement accuracy and compatibility without bypass remain to be verified.
+> [Sorgenti / Source code](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/tree/release/2.2.21) · SHA-256 `bbe7b2a895d90f23db8c639ecb92c3727efbfa3238dde7d78eca00c39f518635`
+
+
 
 ## Italiano
 
@@ -30,7 +32,7 @@ Applicazione Android indipendente per monitorare il FAP/DPF di Alfa Romeo Stelvi
 | Storico | Registro delle rigenerazioni osservate, statistiche, esportazione CSV, backup/ripristino delle preferenze. |
 | Diagnostica OBD | Lettura DTC confermati, in attesa e permanenti; descrizioni locali per codici comuni, ECU rispondenti, Freeze Frame se disponibile, storico e condivisione report. |
 | Cancellazione DTC | Comando OBD-II Mode 04 con conferma manuale e verifiche di sicurezza, report precedente e scansione successiva. |
-| Android Auto | Dashboard sperimentale a categorie FAP, Statistiche, Motore e Altro (host API 6+); layout e numero di riquadri dipendono dall'host. |
+| Android Auto | Sei riquadri FAP, profilo Stelvio o Giulia, AdBlue e batteria. Menu inferiore con rotella. La proiezione usa un SDK non ufficiale e la compatibilità può variare. |
 | Oil Monitor Pro | Pressione e temperatura CAN, livello ECU in mm, degrado olio, km dal/al cambio, min/max acquisizione e grafici degli ultimi 60 campioni manuali; test in sosta, disattivato di default. |
 | Personalizzazione | Tema Rosso Alfa Pro, frequenze di lettura configurabili, widget Home, italiano e inglese (traduzione iniziale, non ancora completa). |
 | Aggiornamenti | Controllo HTTPS integrato, verifica integrità e firma, installazione con conferma Android. |
@@ -74,7 +76,7 @@ An independent Android app for monitoring the diesel particulate filter on Alfa 
 | History | Observed regeneration history, statistics, CSV export and local settings backup/restore. |
 | OBD diagnostics | Confirmed, pending and permanent DTCs; local descriptions for common codes, responding ECUs, available freeze-frame data, saved and shareable reports. |
 | DTC clearing | OBD-II Mode 04 with manual confirmation, safety checks, a saved pre-clear report and post-clear scan. |
-| Android Auto | Experimental DPF, Stats, Engine and More categories (host API 6+); layout and tile limits depend on the host. |
+| Android Auto | Six DPF tiles, Stelvio or Giulia profile, AdBlue and battery level. Bottom menu with rotary input. Projection uses an unofficial SDK and compatibility may vary. |
 | Oil Monitor Pro | CAN pressure and temperature, ECU oil level in mm, degradation, distance since/until oil service, capture min/max and charts of the latest 60 manual samples; parked test, off by default. |
 | Customisation | Rosso Alfa Pro styling, configurable polling intervals, home-screen widget, Italian and English (initial, partial translation). |
 | Updates | Integrated HTTPS update checks, integrity/signature verification and Android installation confirmation. |
@@ -110,7 +112,14 @@ First-party usage analytics use a random pseudonymous identifier to count instal
   <p><em>Diagnostica OBD · schermata reale v2.2.1, ritagliata per privacy / real earlier-version screenshot, cropped for privacy</em></p>
 </div>
 
-### Anteprima dashboard / Dashboard preview
+### Android Auto 2.2.21
+
+![Stelvio](docs/images/Stelvio-2.2.21.png)
+![Giulia](docs/images/Giulia-2.2.21.png)
+
+*Anteprime con dati di esempio. / Previews with sample data.*
+
+<details><summary>Video della versione precedente / Previous version video</summary>
 
 <!-- dashboard-video-link:start -->
 <div align="center">
@@ -122,7 +131,7 @@ First-party usage analytics use a random pseudonymous identifier to count instal
 
 *Anteprima grafica con dati simulati; la resa effettiva dipende dall'host Android Auto. / Design preview with simulated data; actual layout depends on the Android Auto host.*
 
-Screenshot aggiornati della dashboard sul telefono: da aggiungere dopo il collaudo. / Updated phone dashboard screenshots: pending field testing.
+</details>
 
 ## Sviluppo / Development
 
@@ -132,7 +141,7 @@ Screenshot aggiornati della dashboard sul telefono: da aggiungere dopo il collau
 | Android SDK | Compile/target 35; minimum 26 |
 | Build | Gradle 8.7 (see project workflow) |
 | Package | `it.stelvio.dpf` |
-| Current source version | `2.2.12-beta` · versionCode 52 (experimental pre-release) |
+| Current source version | `2.2.21` · versionCode 61 |
 
 Su Windows, usare `COMPILA_APK.bat` con SDK/JDK configurati. Per aggiornare una copia ufficiale è necessaria la firma originale, che non è inclusa nel repository. Le build GitHub Actions con chiave debug diversa non sono aggiornamenti compatibili.
 

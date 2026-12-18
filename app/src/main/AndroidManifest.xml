@@ -26,12 +26,11 @@
         <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/>
       </provider>
       <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/>
-      <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1"/>
-      <!-- Experimental connected-device dashboard; not a Google-approved OBD category. -->
       <service android:name=".DpfCarService" android:exported="true" android:label="Alfa Stelvio / Giulia DPF e FAP Monitor" android:icon="@drawable/ic_launcher_dpf">
         <intent-filter>
-          <action android:name="androidx.car.app.CarAppService"/>
-          <category android:name="androidx.car.app.category.IOT"/>
+          <action android:name="android.intent.action.MAIN"/>
+          <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION"/>
+          <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION_OEM"/>
         </intent-filter>
       </service>
       <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
