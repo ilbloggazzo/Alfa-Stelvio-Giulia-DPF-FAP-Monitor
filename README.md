@@ -115,23 +115,10 @@ First-party usage analytics use a random pseudonymous identifier to count instal
 ### Android Auto 2.2.21
 
 ![Stelvio](docs/images/Stelvio-2.2.21.png)
-![Giulia](docs/images/Giulia-2.2.21.png)
 
-*Anteprime con dati di esempio. / Previews with sample data.*
+*Stelvio · Dati di esempio / Sample data* · [Vedi la versione Giulia / View Giulia](docs/images/Giulia-2.2.21.png)
 
-<details><summary>Video della versione precedente / Previous version video</summary>
-
-<!-- dashboard-video-link:start -->
-<div align="center">
-  <img src="docs/images/anteprima-dashboard.gif" alt="Android Auto dashboard animated design preview - simulated data" width="960">
-</div>
-
-[Guarda o scarica il video MP4 / Watch or download the MP4](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/download/v2.2.9-beta/Anteprima_Android_Auto_2.2.8.mp4)
-<!-- dashboard-video-link:end -->
-
-*Anteprima grafica con dati simulati; la resa effettiva dipende dall'host Android Auto. / Design preview with simulated data; actual layout depends on the Android Auto host.*
-
-</details>
+[Video della versione precedente / Previous version video](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/download/v2.2.9-beta/Anteprima_Android_Auto_2.2.8.mp4)
 
 ## Sviluppo / Development
 
