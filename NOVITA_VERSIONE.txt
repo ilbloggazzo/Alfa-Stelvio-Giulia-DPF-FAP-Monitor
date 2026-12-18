@@ -1,1 +1,3 @@
+2.2.16-beta — Ripristino della dashboard GridTemplate della 2.2.14-beta; nessun nuovo renderer.
+
 2.2.14-beta: anteprima grafica Android Auto con icone su riquadri scuri arrotondati e indicatori circolari FAP/batteria. Layout e dimensioni restano gestiti dall'host; non è una dashboard custom a schermo libero. Base 2.2.13, acquisizioni invariate. Build e collaudo necessari.
