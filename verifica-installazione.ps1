@@ -3,10 +3,10 @@ Set-Location $PSScriptRoot
 $sdk = Join-Path $env:LOCALAPPDATA 'StelvioDPF-Build\android-sdk'
 $adb = Join-Path $sdk 'platform-tools\adb.exe'
 $signer = Join-Path $sdk 'build-tools\35.0.0\apksigner.bat'
-$apk = Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.14-beta-OilCAN.apk'
+$apk = Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.16-beta-OilCAN.apk'
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('stelvio-installed-' + [guid]::NewGuid().ToString() + '.apk')
 try {
-    foreach ($f in @($adb,$signer,$apk)) { if (!(Test-Path -LiteralPath $f)) { throw "File mancante: $f. Compila prima la 2.2.14." } }
+    foreach ($f in @($adb,$signer,$apk)) { if (!(Test-Path -LiteralPath $f)) { throw "File mancante: $f. Compila prima la 2.2.16." } }
     $jdk = Join-Path $env:LOCALAPPDATA 'StelvioDPF-Build\jdk'
     $java = Get-ChildItem $jdk -Filter java.exe -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Directory.Name -eq 'bin' } | Select-Object -First 1
     if ($java) { $env:JAVA_HOME = $java.Directory.Parent.FullName; $env:Path = "$($java.Directory.FullName);$env:Path" }
@@ -29,7 +29,7 @@ try {
     Write-Host "SHA-256 installato: $old"
     Write-Host "SHA-256 nuovo:      $new"
     & $adb shell dumpsys package it.stelvio.dpf | Select-String 'versionCode=|versionName=' | Select-Object -First 4
-    Write-Host 'Versione nuova: versionCode 54 (2.2.14-beta)'
+    Write-Host 'Versione nuova: versionCode 56 (2.2.16-beta)'
     if ($old -ne $new) { Write-Host 'FIRME DIVERSE: non disinstallare. Recupera il debug.keystore originale.' -ForegroundColor Red; exit 2 }
     Write-Host 'FIRME COINCIDENTI.' -ForegroundColor Green
     $answer = Read-Host 'Vuoi provare l aggiornamento tramite ADB (mantiene i dati; nessun downgrade)? [s/N]'
