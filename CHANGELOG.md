@@ -1,3 +1,9 @@
+# 2.2.21 · Android Auto
+
+- Sei riquadri FAP con menu inferiore e navigazione tramite rotella.
+- Immagine del profilo Stelvio o Giulia, livello AdBlue con indicazione dell’ultimo dato e carica della batteria auto.
+- Pacchetto ufficiale `it.stelvio.dpf`, versionCode 61. La proiezione usa un SDK non ufficiale.
+
 # 2.2.12-beta — Restyling Oil Monitor
 - VersionCode 52. Sei riquadri con icone Rosso Alfa, grafici compatti con punto singolo quando disponibile, formattazione km e pulsante test rosso. Nessun dato inventato. Letture, controlli in sosta e monitoraggio FAP invariati rispetto alla 2.2.11.
 
