@@ -1,6 +1,10 @@
 package it.stelvio.dpf;
 import android.app.*;
 final class AlertChannel {
+    static final String PHONE_ONLY="phone_notifications_only";
+    static boolean phoneOnly(android.content.SharedPreferences prefs){
+        return prefs.getBoolean(PHONE_ONLY,true);
+    }
     static final String ID="alerts_v4", HAPTIC="alerts_v5_vibration", EXIT_HAPTIC="exit_v1_double_vibration";
     static final long[] PATTERN={0,650,220,650,220,900};
     static void ensure(NotificationManager nm){

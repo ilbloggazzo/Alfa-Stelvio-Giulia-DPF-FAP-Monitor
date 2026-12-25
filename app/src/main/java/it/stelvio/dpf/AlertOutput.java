@@ -22,6 +22,10 @@ final class AlertOutput {
     private final AudioFocusRequest focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs).setOnAudioFocusChangeListener(change->{if(change==AudioManager.AUDIOFOCUS_LOSS||change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)h.post(()->{if(this.held&&this.current!=null)retryCurrent("Focus audio perso");});},h).build();
     private TextToSpeech tts;
     private ToneGenerator tone;
+    private PhoneSpeaker phone;
+    private java.io.File speechFile;
+    private int phoneTone;
+    private final java.util.concurrent.ExecutorService decoder=java.util.concurrent.Executors.newSingleThreadExecutor();
     private boolean ready, initialized, closed, held;
     private static AlertOutput audioOwner;
     private int originalVolume=-1, boostedVolume=-1;
@@ -43,9 +47,9 @@ final class AlertOutput {
             if(closed||tts==null)return;
             initialized=true;
             if(result==TextToSpeech.SUCCESS){ready=tts.setLanguage(AppLanguage.locale(prefs))>=TextToSpeech.LANG_AVAILABLE;tts.setAudioAttributes(attrs);tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
-                @Override public void onStart(String id){h.post(()->{if(current!=null&&Long.toString(generation).equals(id))current.report.accept("Riproduzione vocale avviata. "+diagnostic());});}
+                @Override public void onStart(String id){h.post(()->{if(speechFile==null&&current!=null&&Long.toString(generation).equals(id))current.report.accept("Riproduzione vocale avviata. "+diagnostic());});}
                 @Override public void onDone(String id){h.post(()->finish(id));}
-                @Override public void onError(String id){h.post(()->{if(Long.toString(generation).equals(id)&&current!=null)retryCurrent("Errore voce");});}
+                @Override public void onError(String id){h.post(()->{if(Long.toString(generation).equals(id)&&current!=null)voiceFailed("Errore voce");});}
             });}
             drain();
         }));
@@ -65,14 +69,15 @@ final class AlertOutput {
         }catch(RuntimeException e){return "Errore vibrazione: "+e.getClass().getSimpleName()+" · "+e.getMessage();}
     }
     private boolean quiet(){return nm.getCurrentInterruptionFilter()!=NotificationManager.INTERRUPTION_FILTER_ALL && nm.getCurrentInterruptionFilter()!=NotificationManager.INTERRUPTION_FILTER_UNKNOWN;}
-    String diagnostic(){return "Voce: "+(ready?(AppLanguage.english(prefs)?"English available":"italiano disponibile"):initialized?"lingua non disponibile":"inizializzazione…")+" · Volume media: "+audio.getStreamVolume(AudioManager.STREAM_MUSIC)+"/"+audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)+" · Media muto: "+(audio.isStreamMute(AudioManager.STREAM_MUSIC)?"sì":"no")+" · Vibrazione: "+(vibrator()!=null&&vibrator().hasVibrator()?"disponibile":"assente")+(audio.getRingerMode()==AudioManager.RINGER_MODE_SILENT?" · Suoneria silenziosa":audio.getRingerMode()==AudioManager.RINGER_MODE_VIBRATE?" · Suoneria in vibrazione":" · Suoneria normale")+(quiet()?" · Non disturbare attivo":"")+channelDiagnostic();}
+    String diagnostic(){return "Voce: "+(ready?(AppLanguage.name(prefs)+" OK"):initialized?"lingua non disponibile":"inizializzazione…")+" · Volume media: "+audio.getStreamVolume(AudioManager.STREAM_MUSIC)+"/"+audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)+" · Media muto: "+(audio.isStreamMute(AudioManager.STREAM_MUSIC)?"sì":"no")+" · Vibrazione: "+(vibrator()!=null&&vibrator().hasVibrator()?"disponibile":"assente")+(audio.getRingerMode()==AudioManager.RINGER_MODE_SILENT?" · Suoneria silenziosa":audio.getRingerMode()==AudioManager.RINGER_MODE_VIBRATE?" · Suoneria in vibrazione":" · Suoneria normale")+(quiet()?" · Non disturbare attivo":"")+channelDiagnostic();}
     String channelDiagnostic(){android.app.NotificationChannel c=nm.getNotificationChannel(AlertChannel.HAPTIC);return " · Notifiche: "+(nm.areNotificationsEnabled()?"abilitate":"bloccate")+" · Canale vibrazione: "+(c==null?"non creato":c.getImportance()==NotificationManager.IMPORTANCE_NONE?"bloccato":c.shouldVibrate()?"attivo":"disattivato");}
     void play(String message,boolean beep,boolean voice,boolean vibrate,Consumer<String> report){
         play(message,beep,voice,vibrate,false,report);
     }
     void playConnection(Consumer<String> report){playConnection(false,report);}
     void playConnection(boolean voice,Consumer<String> report){
-        play("Stelvio connessa. Monitoraggio FAP attivo.",true,voice,false,true,report);
+        String model="Giulia".equals(prefs.getString("model","Stelvio"))?"Giulia":"Stelvio";
+        play(model+" connessa. Monitoraggio FAP attivo.",true,voice,false,true,report);
     }
     private void play(String message,boolean beep,boolean voice,boolean vibrate,boolean forceMinimum,Consumer<String> report){
         if(closed)return;
@@ -100,10 +105,26 @@ final class AlertOutput {
         int granted;try{granted=audio.requestAudioFocus(focus);}catch(RuntimeException e){granted=AudioManager.AUDIOFOCUS_REQUEST_FAILED;}
         if(granted!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){retryCurrent("Focus audio non disponibile");return;}
         held=true;audioOwner=this;long token=++generation;
-        String volumeResult=raiseVolume(job.forceMinimum);
+
         if(job.voice&&tts!=null&&initialized)ready=tts.setLanguage(AppLanguage.locale(prefs))>=TextToSpeech.LANG_AVAILABLE;
         boolean actualVoice=job.voice&&ready,actualBeep=job.beep||(job.voice&&!ready);
         h.postDelayed(()->{if(current==job&&generation==token)retryCurrent("Timeout audio");},13000);
+        if(prefs.getBoolean("phone_speaker",true)){
+            phoneTone=actualBeep?2:0;
+            if(actualBeep&&prefs.getBoolean("distinct_tones",false)){
+                if(job.forceMinimum)phoneTone=3;
+                else if(job.message.startsWith("Ciclo non più"))phoneTone=1;
+            }
+            if(actualVoice){
+                try{
+                    speechFile=java.io.File.createTempFile("fap-voice-", ".wav",ctx.getCacheDir());
+                    int result=tts.synthesizeToFile(AppLanguage.tr(prefs,job.message),new Bundle(),speechFile,Long.toString(token));
+                    if(result==TextToSpeech.ERROR)voiceFailed("Sintesi vocale non disponibile");
+                }catch(java.io.IOException|RuntimeException e){voiceFailed("Preparazione voce non riuscita");}
+            }else playPhone(AlertPcm.beep(phoneTone),job,token,job.voice?"Voce non disponibile, solo tono":"Tono");
+            return;
+        }
+        String volumeResult=raiseVolume(job.forceMinimum);
         if(actualBeep){try{tone=new ToneGenerator(AudioManager.STREAM_MUSIC,85);int type=ToneGenerator.TONE_PROP_BEEP2;if(prefs.getBoolean("distinct_tones",false)){if(job.forceMinimum)type=ToneGenerator.TONE_PROP_ACK;else if(job.message.startsWith("Ciclo non più"))type=ToneGenerator.TONE_PROP_BEEP;else if(job.message.startsWith("Possibile rigenerazione FAP"))type=ToneGenerator.TONE_PROP_BEEP2;}tone.startTone(type,450);}catch(RuntimeException e){job.report.accept("Tono non disponibile: "+e.getMessage());}}
         h.postDelayed(()->{
             if(closed||current!=job||generation!=token)return;
@@ -122,7 +143,46 @@ final class AlertOutput {
             else{job.report.accept((job.voice?"Voce nella lingua scelta non disponibile; richiesto tono sostitutivo. ":(job.forceMinimum?"Tono connessione richiesto. ":"Tono richiesto. "))+volumeResult+diagnostic());complete();}
         },actualBeep?550:0);
     }
-    private void finish(String id){if(current!=null&&Long.toString(generation).equals(id)){current.report.accept("Riproduzione vocale terminata. "+diagnostic());complete();}}
+    private void voiceFailed(String reason){
+        Job job=current;
+        if(job==null||phone!=null)return;
+        if(job.retries>0&&prefs.getBoolean("phone_speaker",true)){
+            job.report.accept(reason+". Tono sostitutivo richiesto.");
+            playPhone(AlertPcm.beep(phoneTone==0?2:phoneTone),job,generation,"Tono sostitutivo");
+        }else retryCurrent(reason);
+    }
+    private void finish(String id){
+        if(current==null||!Long.toString(generation).equals(id))return;
+        if(speechFile==null){current.report.accept("Riproduzione vocale terminata. "+diagnostic());complete();return;}
+        final java.io.File source=speechFile;
+        final Job job=current;
+        final long token=generation;
+        final int beep=phoneTone;
+        decoder.execute(()->{
+            try{
+                AlertPcm clip=AlertPcm.read(source,beep);
+                h.post(()->playPhone(clip,job,token,"Avviso vocale"));
+            }catch(java.io.IOException|RuntimeException e){
+                h.post(()->{
+                    if(current==job&&generation==token)voiceFailed("Formato voce non disponibile");
+                });
+            }finally{source.delete();}
+        });
+    }
+    private void playPhone(AlertPcm clip,Job job,long token,String kind){
+        if(closed||current!=job||generation!=token||phone!=null)return;
+        if(quiet()){job.report.accept("Non disturbare attivo: avviso sospeso.");complete();return;}
+        phone=new PhoneSpeaker(h,audio,attrs);
+        phone.start(clip,()->{
+            if(quiet()){job.report.accept("Non disturbare attivo: avviso sospeso.");complete();return;}
+            String result=raiseVolume(job.forceMinimum);
+            job.report.accept(kind+" · uscita rilevata: altoparlante telefono. "+result+diagnostic());
+        },()->{
+            if(current!=job||generation!=token)return;
+            job.report.accept(kind+" terminato · altoparlante telefono. "+diagnostic());
+            complete();
+        },why->{if(current==job&&generation==token)retryCurrent(why);});
+    }
     private void complete(){current=null;releaseAudio();scheduleDrain(200);}
     private void retryCurrent(String reason){
         Job job=current;if(job==null)return;current=null;releaseAudio();
@@ -165,7 +225,7 @@ final class AlertOutput {
         }catch(RuntimeException ignored){}
         originalVolume=-1;boostedVolume=-1;originalMuted=false;mutedAfterAdjustment=false;
     }
-    private void releaseAudio(){generation++;releaseTone();if(tts!=null)tts.stop();restoreVolume();if(held){audio.abandonAudioFocusRequest(focus);held=false;}if(audioOwner==this)audioOwner=null;}
+    private void releaseAudio(){generation++;if(phone!=null){phone.close();phone=null;}releaseTone();if(tts!=null)tts.stop();if(speechFile!=null){speechFile.delete();speechFile=null;}restoreVolume();if(held){audio.abandonAudioFocusRequest(focus);held=false;}if(audioOwner==this)audioOwner=null;}
     void stopTest(){queue.clear();current=null;releaseAudio();}
-    void close(){closed=true;queue.clear();current=null;releaseAudio();if(tts!=null){tts.shutdown();tts=null;}h.removeCallbacksAndMessages(null);}
+    void close(){closed=true;decoder.shutdownNow();queue.clear();current=null;releaseAudio();if(tts!=null){tts.shutdown();tts=null;}h.removeCallbacksAndMessages(null);}
 }

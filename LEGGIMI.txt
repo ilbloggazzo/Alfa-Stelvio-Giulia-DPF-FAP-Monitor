@@ -1,8 +1,61 @@
-Alfa Stelvio / Giulia DPF e FAP Monitor 2.2.21 (61)
-Estrai tutto in un percorso breve su Windows, ad esempio C:\FAP21. Apri COMPILA_APK.bat sul PC con la chiave della versione originale. Servono Internet e gli strumenti di compilazione che il BAT recupera o riutilizza dalle versioni precedenti. Leggi le eventuali licenze richieste.
+Alfa Stelvio / Giulia DPF e FAP Monitor 2.2.53 (93)
+Estrai tutto in un percorso breve su Windows, ad esempio C:\FAP53. Apri COMPILA_APK.bat sul PC con la chiave della versione originale. Servono Internet e gli strumenti di compilazione che il BAT recupera o riutilizza dalle versioni precedenti. Leggi le eventuali licenze richieste.
 Il controllo usa il certificato pubblico del file ufficiale 2.2.12. Cerca la chiave in STELVIO_DEBUG_KEYSTORE, ANDROID_USER_HOME o nella cartella .android del profilo Windows. La chiave resta sul PC. Se manca, individua il file debug.keystore originale. Per indicarlo dal prompt nella cartella estratta usa
 set "STELVIO_DEBUG_KEYSTORE=C:\percorso\debug.keystore"
 COMPILA_APK.bat
-Il file Stelvio_Giulia_DPF_FAP_Monitor_2.2.21.apk viene copiato accanto al BAT dopo la verifica della firma e della versione. Installa sopra la versione ufficiale it.stelvio.dpf. Non disinstallare la versione ufficiale. Le impostazioni della Lab sono separate. Arresta il monitoraggio Lab prima di avviare quello ufficiale per evitare accessi simultanei all'OBD. Sul telefono si apre la normale MainActivity. Verifica da fermo il profilo, la lettura, Maps e la rotella. La temperatura olio sperimentale resta oscurata sulla plancia come in 2.2.20.
+Il file Stelvio_Giulia_DPF_FAP_Monitor_2.2.53.apk viene copiato accanto al BAT dopo la verifica della firma e della versione. Installa sopra la versione ufficiale it.stelvio.dpf. Non disinstallare la versione ufficiale. Le impostazioni della Lab sono separate. Arresta il monitoraggio Lab prima di avviare quello ufficiale per evitare accessi simultanei all'OBD. Sul telefono si apre la normale MainActivity. Verifica da fermo il profilo, la lettura, Maps e la rotella. La temperatura olio sperimentale resta oscurata sulla plancia come in 2.2.20.
 La cartella FTP_UPLOAD contiene solo i file destinati agli aggiornamenti. Nessun invio automatico. Se decidi di distribuire dopo i test, carica prima il relativo APK e per ultimo version.json. Conserva la chiave sul PC.
 Base 256e8da914ee640716eeb816c5bf55bb278e1ba1 con la proiezione della Lab 2.2.20. Il BAT scarica la libreria non ufficiale aauto.aar dalla revisione 06a0b7bb9d6fa4fd133cf4987eb4f1a9f317c6fe di wthrajat/android-auto-torque e verifica SHA-256. La libreria viene eseguita nell'app. Verifica le condizioni di distribuzione della libreria prima della pubblicazione. Compatibilità verificata dall'utente sulla Lab, da collaudare su questa versione ufficiale.
+
+Verifica audio 2.2.53 a veicolo fermo
+In Impostazioni lascia attivi Usa l’altoparlante del telefono, Avviso vocale in italiano, Volume minimo durante gli avvisi, Inizio / ciclo già in corso e Fine rilevata.
+Con Android Auto collegato, prova il test di connessione FAP con la voce abilitata. Ripeti in vibrazione e con suoneria silenziosa, senza Non disturbare. Verifica che il messaggio si senta sul telefono e che il volume multimediale torni al valore iniziale.
+Il controllo indica la destinazione comunicata da Android. Non verifica il volume percepito. Se il telefono non conferma il proprio altoparlante, l'app riprova una volta, poi lascia la notifica e l'eventuale vibrazione. Disattivando Usa l’altoparlante del telefono si torna alla gestione automatica della 2.2.26.
+
+Oil Monitor 2.2.53
+Attiva solo Oil Monitor. Con il FAP collegato i dati disponibili si aggiornano anche in marcia. Pressione e temperatura CAN hanno un intervallo minimo configurabile (5 s di base). Per livello, degrado e km dal/al cambio servono cinque passaggi utili, poi una pausa di 60 s. Durante rigenerazione e diagnosi il FAP ha la priorità. Se il CAN si blocca per errore controlla il registro in sosta prima di spegnere e riattivare Oil Monitor. Dati sperimentali, nessun allarme per pressione insufficiente.
+
+In Audio e vibrazione, Notifiche solo sul telefono chiede ad Android di evitare anche l’inoltro ad altri dispositivi associati. Se disattivata si torna alla gestione normale. Controlla i permessi e i canali Android. Da fermo, con Android Auto collegato, usa Test completo e controlla il pannello notifiche del telefono. Ripeti con opzione disattivata. Il sistema può limitare i banner. Usa l’altoparlante del telefono resta indipendente.
+
+Verifica 2.2.53 a veicolo fermo. Con Oil Monitor attivo e dati FAP disponibili, osserva più acquisizioni olio sul telefono e su Android Auto. I dati FAP recenti devono restare visibili. L’età del campione continua a scorrere fino alla nuova risposta. Le regole di scadenza e disconnessione restano invariate.
+
+Recupero pressione olio 2.2.53. Dopo una sospensione CAN il servizio riprova dopo 60, poi 120, poi 300 secondi di FAP stabile. I successivi tentativi richiedono 300 secondi stabili. Verificare il Registro diagnostico senza spegnere Oil Monitor.
+
+Prova 2.2.53 da fermo. Confronta app e Android Auto. Al primo campione 22380B mancante controlla Ultimi dati e il ritorno delle letture. In caso di nuovo problema copia subito Avvio automatico - diagnostica, includendo le righe Android Auto. Verifica anche lo spegnimento del monitoraggio. Nessuna modifica ad avvisi o intervalli OBD.
+
+Prova da fermo con motore acceso e sensori aggiuntivi abilitati. Controllare i due valori in Motore e le due righe 010C e 0105 nel Registro diagnostico. I dati sono campionati a turno e non sono istantanei.
+
+Verifica 2.2.53 da fermo. Controlla le cinque sezioni di Android Auto. Le dimensioni di base dei testi sono 18, 28 e 15. Le scritte lunghe si ridimensionano automaticamente.
+
+Prova 2.2.53 da fermo. Con sensori e Oil Monitor attivi confrontare telefono e Android Auto. La dicitura (-Ns) indica un valore precedente. Se il problema continua copiare Registro diagnostico e log Oil Monitor.
+
+2.2.53 (93) - Prova
+Impostazioni > Aspetto monitor > Colore dell’app. Standard ripristina gli accenti originali. Selezione distinta per Stelvio e Giulia, non per singolo veicolo. Le tinte sono indicative e adattate al contrasto. Il selettore mostra icona e carrozzeria prima del salvataggio. Salva aggiorna il logo, l’icona del telefono e le immagini in La mia auto e Android Auto. Standard ripristina gli originali. Se il launcher rimuove il collegamento Home, trascina nuovamente l’icona dal menu delle app.
+Impostazioni > La mia auto, oppure icona P nella testata solo con salvataggio automatico attivo. Le nuove opzioni sono in italiano. Automatico spento di default. Richiede GPS preciso e su Android 10+ accesso anche in background. Per abilitarlo su Android 11+ scegliere Autorizzazioni > Posizione > Consenti sempre. Senza questi permessi si può continuare a usare il monitor FAP.
+Durante la sessione OBD il GPS può aumentare i consumi. Nessun percorso memorizzato. L’ultimo punto per modello resta sul telefono finché sostituito o eliminato. L'apertura della mappa o del percorso comunica il punto a Google Maps. La condivisione avviene solo tramite il comando dedicato.
+Prova all’aperto. Verifica prima la connessione ECU. Alla perdita della sessione con GPS recente, preciso e velocità bassa si congela l'ultimo punto. Conferma facoltativa dopo 30 s in manuale, 45 s in automatico, 75 s in risparmio. Se arriva una nuova risposta ECU o rileviamo uno spostamento significativo, il salvataggio viene annullato. Con conferma disattivata il salvataggio è immediato. Si possono verificare falsi parcheggi o mancate registrazioni. La chiusura manuale del servizio annulla il salvataggio in attesa.
+Verifica la data del punto salvato. La mappa e il percorso a piedi si aprono esternamente. La notifica richiede il permesso Android. Voce disattivata di default.
+
+Prova 2.2.53. Attiva e disattiva Oil Monitor nelle impostazioni. Verifica nella Home la posizione dei riquadri anche quando la centralina è scollegata.
+
+Prova 2.2.53. Impostazioni > La mia auto > Salva parcheggio automaticamente. Tornando alla Home verifica che la P compaia solo con opzione attiva, anche cambiando tema. Il punto già salvato resta disponibile nelle impostazioni.
+
+Prova 2.2.53 da fermo. Lascia invariate le opzioni e confronta FAP e Motore. In caso di trattini copia Registro diagnostico con ultima anomalia FAP, Oil Monitor e righe 010C e 0105. Controlla la data dei campioni.
+
+Prova da fermo. In Impostazioni > Aspetto monitor > Colore dell’app scegli una tinta e salva. Verifica scudo, auto, riquadro, barra e menu su Android Auto. Ripeti con Standard.
+
+Prova 2.2.53 da fermo. Apri Motore con i sensori attivi. Controlla se durante le brevi pause appare Ultimi dati senza perdere le letture. Se i trattini tornano, annota orario e sensori e copia il Registro diagnostico.
+
+Prova 2.2.53. Impostazioni > Lingua. Controlla La mia auto, Audio e vibrazione, Aspetto monitor e Motore. I registri tecnici e i nomi delle vernici possono restare in italiano.
+
+2.2.53. Da fermo, lascia le stesse impostazioni e verifica Registro diagnostico dopo alcuni minuti. DA10 indica la centralina motore, DA01 la richiesta diretta AdBlue e DB33 la richiesta funzionale. Controlla gli orari delle righe, che possono riferirsi anche a sessioni precedenti.
+
+Prova 2.2.53. Impostazioni > Assistenza e informazioni > Unisciti alla community Telegram. Controlla che si apra il link https://t.me/+nvUV3g_yNpBiZTE0 in Telegram o nel browser.
+
+2.2.53. Da fermo confrontare i dati Motore sul telefono e su Android Auto. Le letture valide appaiono anche se Mostra i sensori anche senza dati era disattivata. Il riepilogo AdBlue distingue il dato memorizzato. Nessuna nuova richiesta OBD.
+
+Prova lingue 2.2.53 (93). Cambia lingua e verifica Guida rapida, Novità della versione, sensori, storico, avvisi Bluetooth e promemoria delle donazioni. I registri tecnici e i dati salvati restano nella lingua originale.
+
+2.2.53 (93) - In Impostazioni > Audio e vibrazione > Notifica di attesa OBD disattiva solo questa categoria di Android. Lascia attivi Monitoraggio OBD e gli avvisi FAP. Verifica prima fuori auto, poi alla prima risposta ECU. Dopo la fine della sessione attendi 30 secondi. Una nuova sessione entro questo tempo annulla il passaggio in attesa.
+
+Telegram - Con Android Auto e centralina scollegati, completa eventuali richieste iniziali e attendi tre secondi sulla schermata FAP. Chiudi il popup e riapri la app. Il popup non deve tornare. Il collegamento resta in Assistenza e informazioni.

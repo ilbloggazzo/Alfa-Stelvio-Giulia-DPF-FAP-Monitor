@@ -6,7 +6,10 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -33,8 +36,49 @@
           <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION_OEM"/>
         </intent-filter>
       </service>
-      <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
-      <service android:name=".MonitorService" android:exported="false" android:foregroundServiceType="connectedDevice" android:stopWithTask="false"/>
+      <activity android:name=".ParkingActivity" android:exported="false"/>
+      <activity android:name=".MainActivity" android:exported="true"/>
+      <activity-alias android:name=".AlfaIcon0" android:targetActivity=".MainActivity"
+          android:enabled="true" android:exported="true" android:icon="@drawable/ic_launcher_dpf">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      </activity-alias>
+      <activity-alias android:name=".AlfaIcon1" android:targetActivity=".MainActivity"
+          android:enabled="false" android:exported="true" android:icon="@drawable/shield1">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      </activity-alias>
+      <activity-alias android:name=".AlfaIcon2" android:targetActivity=".MainActivity"
+          android:enabled="false" android:exported="true" android:icon="@drawable/shield2">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      </activity-alias>
+      <activity-alias android:name=".AlfaIcon3" android:targetActivity=".MainActivity"
+          android:enabled="false" android:exported="true" android:icon="@drawable/shield3">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      </activity-alias>
+      <activity-alias android:name=".AlfaIcon4" android:targetActivity=".MainActivity"
+          android:enabled="false" android:exported="true" android:icon="@drawable/shield4">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      </activity-alias>
+      <activity-alias android:name=".AlfaIcon5" android:targetActivity=".MainActivity"
+          android:enabled="false" android:exported="true" android:icon="@drawable/shield5">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      </activity-alias>
+      <activity-alias android:name=".AlfaIcon6" android:targetActivity=".MainActivity"
+          android:enabled="false" android:exported="true" android:icon="@drawable/shield6">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      </activity-alias>
+      <activity-alias android:name=".AlfaIcon7" android:targetActivity=".MainActivity"
+          android:enabled="false" android:exported="true" android:icon="@drawable/shield7">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      </activity-alias>
+      <activity-alias android:name=".AlfaIcon8" android:targetActivity=".MainActivity"
+          android:enabled="false" android:exported="true" android:icon="@drawable/shield8">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      </activity-alias>
+      <activity-alias android:name=".AlfaIcon9" android:targetActivity=".MainActivity"
+          android:enabled="false" android:exported="true" android:icon="@drawable/shield9">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      </activity-alias>
+      <service android:name=".MonitorService" android:exported="false" android:foregroundServiceType="connectedDevice|location" android:stopWithTask="false"/>
       <service android:name=".VgatePresenceService" android:exported="true" android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE"><intent-filter><action android:name="android.companion.CompanionDeviceService"/></intent-filter></service>
       <receiver android:name=".DpfWidget" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/dpf_widget_info"/></receiver>
       <receiver android:name=".BootReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>

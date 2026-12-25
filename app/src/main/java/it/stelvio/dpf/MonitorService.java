@@ -26,6 +26,33 @@ public class MonitorService extends Service {
     private long lastFailureNotice=0;
     private synchronized void logAlert(String title,String detail){String row=ConnectionLog.date(System.currentTimeMillis())+" · "+title+" · "+detail;prefs.edit().putString("alert_log",AlertEvents.append(prefs.getString("alert_log",""),row,80)).apply();}
     private String lastMonitorBody="";
+    private final MonitorPresence presence=new MonitorPresence();
+    private final Runnable expireNotice=this::refreshMonitorNotice;
+    private int foregroundId;
+    static volatile boolean vehicleSession;
+    static void ensureWaitingChannel(NotificationManager manager,SharedPreferences p){
+        NotificationChannel wait=new NotificationChannel(MonitorPresence.WAIT,
+            AppLanguage.tr(p,"Notifica di attesa OBD"),NotificationManager.IMPORTANCE_LOW);
+        wait.setShowBadge(false);
+        manager.createNotificationChannel(wait);
+    }
+    private void foreground(int id,Notification n){
+        if(Build.VERSION.SDK_INT>=29)startForeground(id,n,android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+        else startForeground(id,n);
+        foregroundId=id;
+    }
+    private synchronized void enteredVehicle(){
+        if(!running)return;
+        main.removeCallbacks(expireNotice);
+        presence.connected();
+        vehicleSession=true;
+    }
+    private synchronized void leftVehicle(){
+        if(!running)return;
+        presence.lost(SystemClock.elapsedRealtime());
+        main.removeCallbacks(expireNotice);
+        main.postDelayed(expireNotice,MonitorPresence.GRACE_MS);
+    }
     private final Runnable watchdog=new Runnable(){public void run(){if(!running)return;ElmTransport stuck=commandSocket;if(stuck!=null&&ProStats.stalled(commandSince,SystemClock.elapsedRealtime())){ConnectionLog.add(prefs,"Watchdog: chiusura trasporto bloccato");stuck.close();}refreshMonitorNotice();main.postDelayed(this,5000);}};
     
     private PowerManager.WakeLock wake;
@@ -36,18 +63,24 @@ public class MonitorService extends Service {
     private final Object retryLock=new Object(); private boolean retryNow;
     private final Regen regen=new Regen();
     private final CycleStats cycle=new CycleStats();
+    private ParkingTracker parking;
+    void parkingVoice(String model){
+        if(outputs!=null&&prefs.getBoolean("park_voice",false))
+            outputs.play(String.format(AppLanguage.locale(prefs),AppLanguage.tr(prefs,"Posizione della %s salvata"),model),false,true,false,message->{});
+    }
     private final Handler main=new Handler(Looper.getMainLooper());
     @Override public void onCreate(){super.onCreate();prefs=getSharedPreferences(PREF,0);nm=getSystemService(NotificationManager.class);
+        ensureWaitingChannel(nm,prefs);
         nm.createNotificationChannel(new NotificationChannel("monitor","Monitoraggio OBD",NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(new NotificationChannel("connection_info","Connessione automatica Vgate",NotificationManager.IMPORTANCE_DEFAULT));
-        AlertChannel.ensure(nm);outputs=new AlertOutput(this);
+        AlertChannel.ensure(nm);outputs=new AlertOutput(this);parking=new ParkingTracker(this,prefs);
         carType=new CarConnection(this).getType();carObserver=type->{boolean projected=type!=null&&type==CarConnection.CONNECTION_TYPE_PROJECTION;boolean before=prefs.getBoolean("car_projected",false);prefs.edit().putBoolean("car_projected",projected).apply();if(projected&&!before&&prefs.getBoolean("auto",false)){synchronized(retryLock){retryNow=true;retryLock.notifyAll();}}};
         carType.observeForever(carObserver);
         wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"stelvio:monitor");wake.setReferenceCounted(false);
     }
-    private Notification notification(String channel,String title,String body,boolean ongoing){
+    Notification notification(String channel,String title,String body,boolean ongoing){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder b=new Notification.Builder(this,channel).setSmallIcon(R.drawable.ic_dpf).setContentTitle(AppLanguage.tr(prefs,NoticeText.title(title))).setContentText(AppLanguage.tr(prefs,NoticeText.body(title,body))).setStyle(new Notification.BigTextStyle().bigText(AppLanguage.tr(prefs,NoticeText.body(title,body)))).setContentIntent(open).setOngoing(ongoing).setOnlyAlertOnce(ongoing);
+        Notification.Builder b=new Notification.Builder(this,channel).setLocalOnly(AlertChannel.phoneOnly(prefs)).setSmallIcon(R.drawable.ic_dpf).setContentTitle(AppLanguage.tr(prefs,NoticeText.title(title))).setContentText(AppLanguage.tr(prefs,NoticeText.body(title,body))).setStyle(new Notification.BigTextStyle().bigText(AppLanguage.tr(prefs,NoticeText.body(title,body)))).setContentIntent(open).setOngoing(ongoing).setOnlyAlertOnce(ongoing);
         if(ongoing){PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,MonitorService.class).setAction(STOP),PendingIntent.FLAG_IMMUTABLE);b.addAction(new Notification.Action.Builder(null,"Interrompi",stop).build());}else b.setAutoCancel(true);
         return b.build();
     }
@@ -56,18 +89,48 @@ public class MonitorService extends Service {
         if(running){if(intent!=null&&"Presenza Vgate".equals(intent.getStringExtra("origin"))){synchronized(retryLock){retryNow=true;retryLock.notifyAll();}}return START_STICKY;}
         origin=intent==null?"Riavvio servizio":intent.getStringExtra("origin");if(origin==null)origin="Avvio servizio";
         String addr=prefs.getString("address","");if(addr.isEmpty()||!prefs.getBoolean("armed",false)){stopSelf();return START_NOT_STICKY;}
-        startForeground(1,notification("monitor","Connessione OBD","Connessione all’interfaccia OBD in corso.",true));running=true;alive=true;prefs.edit().remove("dtc_request").putBoolean("dtc_busy",false).putString("dtc_status","Nessuna operazione in corso · avvia una nuova scansione").remove("session_summary").putInt("quality_good",0).putInt("quality_bad",0).apply();ConnectionLog.add(prefs,"Servizio avviato: "+origin);status("Connessione in corso",false);
+        Notification initial=notification(MonitorPresence.WAIT,"Connessione OBD","Connessione all’interfaccia OBD in corso.",true);
+        foreground(MonitorPresence.WAIT_ID,initial);
+        running=true;alive=true;prefs.edit().remove("dtc_request").putBoolean("dtc_busy",false).putString("dtc_status","Nessuna operazione in corso · avvia una nuova scansione").remove("session_summary").putInt("quality_good",0).putInt("quality_bad",0).apply();ConnectionLog.add(prefs,"Servizio avviato: "+origin);status("Connessione in corso",false);
         worker=new Thread(()->loop(addr),"elm-worker");worker.start();main.postDelayed(watchdog,5000);return START_STICKY;
     }
     private void status(String s,boolean connected){status(s,connected,false);}
-    private void status(String s,boolean connected,boolean keepDiagnosticLink){if(!running)return;SharedPreferences.Editor ed=prefs.edit().putString("status",s).putBoolean("running",true).putBoolean("connected",connected).putLong("heartbeat",System.currentTimeMillis());if(!connected)ed.remove("oil_can_request").putBoolean("oil_can_busy",false).remove("updated").remove("metrics_updated").remove("pressure_updated").remove("km_time").remove("clog_updated").remove("volts_time").remove("soc_time").putBoolean("adblue_live",false).remove("rpm_time").remove("coolant_time").remove("oil_time").remove("oil_status_time").remove("oil_pump_time").remove("oil_can_time").remove("oil_manual_time");ed.apply();if(!connected){if(!keepDiagnosticLink)resetDiagnosticLink();DpfWidget.update(this);}refreshMonitorNotice();}
+    private void status(String s,boolean connected,boolean keepDiagnosticLink){status(s,connected,keepDiagnosticLink,false);}
+    private void status(String s,boolean connected,boolean keepDiagnosticLink,boolean firstMiss){
+        if(!running)return;
+        SharedPreferences.Editor ed=prefs.edit().putString("status",s).putBoolean("running",true).putBoolean("connected",connected).putLong("heartbeat",System.currentTimeMillis());
+        if(connected && !prefs.contains("display_session"))
+            ed.putString("display_profile",ExtraSensors.tankProfile(prefs.getAll())).putLong("display_session",prefs.getLong("last_connection",0));
+        if(!connected&&!firstMiss)ed.remove("display_profile").remove("display_session");
+        if(firstMiss)ed.putLong("aa_first_miss",System.currentTimeMillis());
+        else ed.remove("aa_first_miss");
+        if(!connected){
+            ed.remove("oil_can_request").putBoolean("oil_can_busy",false).putBoolean("adblue_live",false)
+                .remove("updated").remove("metrics_updated").remove("pressure_updated").remove("km_time").remove("clog_updated");
+            // Keep the real timestamps over one failed poll only. Disconnected views still hide them.
+            if(!firstMiss)ed.remove("volts_time").remove("soc_time").remove("rpm_time").remove("coolant_time")
+                .remove("oil_time").remove("oil_status_time").remove("oil_pump_time").remove("oil_can_time").remove("oil_detail_time");
+        }
+        ed.apply();if(!connected){if(!keepDiagnosticLink)resetDiagnosticLink();DpfWidget.update(this);}refreshMonitorNotice();}
     private synchronized void refreshMonitorNotice(){
         if(!running)return;
         CarDashboard dash=new CarDashboard(prefs.getAll(),alive,System.currentTimeMillis());
         String title=NoticeText.monitorTitle(dash.state);
         String body=dash.state==CarDashboard.State.WAITING?NoticeText.waitingBody(prefs.getString("status",dash.status()),prefs.getBoolean("connected",false)):"FAP: "+dash.clog+" · Avanzamento: "+dash.progress+"\nTemperatura: "+dash.temp+(dash.state==CarDashboard.State.REGEN?" · Durata: "+dash.duration:"");
-        String noticeKey=title+"\n"+body;
-        if(!noticeKey.equals(lastMonitorBody)){lastMonitorBody=noticeKey;nm.notify(1,notification("monitor",title,body,true));}
+        String noticeKey=title+"\n"+body+"\n"+AlertChannel.phoneOnly(prefs);
+        boolean active=presence.active(SystemClock.elapsedRealtime());
+        vehicleSession=active;
+        int id=active?MonitorPresence.LIVE_ID:MonitorPresence.WAIT_ID;
+        if(id==foregroundId&&noticeKey.equals(lastMonitorBody))return;
+        Notification n=notification(active?MonitorPresence.LIVE:MonitorPresence.WAIT,title,body,true);
+        if(id!=foregroundId){
+            try{foreground(id,n);}
+            catch(RuntimeException e){
+                ConnectionLog.add(prefs,"Cambio notifica OBD: "+e.getClass().getSimpleName());
+                return;
+            }
+        }else nm.notify(id,n);
+        lastMonitorBody=noticeKey;
     }
     private void close(){ElmTransport x=socket;socket=null;if(x!=null)x.close();}
     private void sleep(long ms)throws InterruptedException{Thread.sleep(ms);}
@@ -80,24 +143,14 @@ public class MonitorService extends Service {
         MonitorProtocol.initialize(command->cmd(s,command),()->sleep(300));
     }
     private double read(ElmTransport s,String pid,int n,double factor,double offset)throws Exception{return Decoder.read(cmd(s,pid),pid,n,factor,offset);}
-    private boolean oilTestAllowed(long epoch,String profile){
-        return running&&MainActivity.visible&&!MainActivity.diagnosticsVisible&&prefs.getBoolean("oil_read",false)&&epoch==prefs.getLong("oil_epoch",0)&&profile.equals(ExtraSensors.tankProfile(prefs.getAll()))&&!prefs.getBoolean("regen_active",false)&&!prefs.getBoolean("dtc_busy",false)&&prefs.getLong("dtc_request",0)==0;
-    }
     private boolean oilAutoAllowed(long epoch,String profile){
-        return running&&OilProbe.autoEnabled(prefs.getAll())&&!MainActivity.diagnosticsVisible&&epoch==prefs.getLong("oil_epoch",0)&&profile.equals(ExtraSensors.tankProfile(prefs.getAll()))&&!prefs.getBoolean("regen_active",false)&&!prefs.getBoolean("dtc_busy",false)&&prefs.getLong("dtc_request",0)==0&&prefs.getLong("oil_can_request",0)==0;
+        java.util.Map<String,?> snapshot=prefs.getAll();
+        return running&&!MainActivity.diagnosticsVisible&&OilProbe.automaticWindow(snapshot)
+            &&epoch==prefs.getLong("oil_epoch",0)&&profile.equals(ExtraSensors.tankProfile(snapshot));
     }
     private void blockOilAuto(String reason){
         prefs.edit().putBoolean("oil_auto_blocked",true).putString("oil_auto_fault",reason).remove("oil_can_time").apply();
         ConnectionLog.add(prefs,"Oil Monitor automatico sospeso: "+reason);
-    }
-    private boolean oilParked(ElmTransport s,StringBuilder trace)throws Exception{
-        String speed=cmd(s,"221002");
-        trace.append("221002 : ").append(OilProbe.trace(speed)).append('\n');
-        if(!OilProbe.stationary(speed))return false;
-        String raw=cmd(s,"22380B");
-        double progress=OilProbe.did("22380B",raw,2,100.0/65535);
-        trace.append("22380B : ").append(OilProbe.trace(raw)).append('\n');
-        return Double.isFinite(progress)&&(progress<=0.1||progress>=99.9);
     }
     private void loop(String addr){
         while(running){
@@ -118,18 +171,42 @@ public class MonitorService extends Service {
                 }
                 seenAdapter=true;socket=s;if(!running){close();break;}
                 s.connect();
-                wake.acquire(120000);if(!classicPhase.isEmpty()){classicPhase="Inizializzazione ELM327";ConnectionLog.add(prefs,"SPP: avvio inizializzazione ELM327");}init(s);if(!classicPhase.isEmpty()){classicPhase="Lettura ECU/FAP";ConnectionLog.add(prefs,"SPP: inizializzazione ELM327 riuscita; lettura ECU");}regen.gap();prefs.edit().putLong("dtc_link_session",System.currentTimeMillis()).remove("dtc_link_time").putBoolean("dtc_fap_active",false).apply();int missing=0;int sample=0;int extraIndex=0;PollSchedule poll=new PollSchedule();long lastAdblueAttempt=-300000L;boolean adblueDirect=false;long oilEpoch=-1L,lastOilAuto=-1L;
+                wake.acquire(120000);if(!classicPhase.isEmpty()){classicPhase="Inizializzazione ELM327";ConnectionLog.add(prefs,"SPP: avvio inizializzazione ELM327");}init(s);if(!classicPhase.isEmpty()){classicPhase="Lettura ECU/FAP";ConnectionLog.add(prefs,"SPP: inizializzazione ELM327 riuscita; lettura ECU");}regen.gap();prefs.edit().putLong("dtc_link_session",System.currentTimeMillis()).remove("dtc_link_time").putBoolean("dtc_fap_active",false).apply();int missing=0;int sample=0;int extraIndex=0;EngineSensors engine=new EngineSensors();
+                String previousTask="inizializzazione";int recoveredFap=0,failedFap=0,checkedFap=0;
+                PollSchedule poll=new PollSchedule();long lastAdblueAttempt=-300000L;boolean adblueDirect=AdblueQuery.INITIAL_DIRECT;long oilEpoch=-1L,lastOilAuto=-1L;
+                OilProbe.Recovery recovery=new OilProbe.Recovery();boolean pressureReceived=false;
+                OilProbe.Details details=new OilProbe.Details();long nextOilRetry=0;boolean missingPressureLogged=false;
                 double clog=Double.NaN,temp=Double.NaN,km=Double.NaN,pressure=Double.NaN;
                 while(running){
-                    long currentOilEpoch=prefs.getLong("oil_epoch",0);if(currentOilEpoch!=oilEpoch){oilEpoch=currentOilEpoch;prefs.edit().remove("oil_time").remove("oil_status_time").remove("oil_pump_time").remove("oil_can_time").remove("oil_manual_time").apply();}
-                    long requestAt=prefs.getLong("oil_can_request",0),requestNow=System.currentTimeMillis();
-                    if(requestAt>0&&(requestNow<requestAt||requestNow-requestAt>45000L||!prefs.getBoolean("oil_read",false)||!MainActivity.visible)){
-                        prefs.edit().remove("oil_can_request").putString("oil_can_note","Richiesta scaduta o annullata: ripeti in sosta con app aperta").apply();requestAt=0;
-                    }
+                    long currentOilEpoch=prefs.getLong("oil_epoch",0);if(currentOilEpoch!=oilEpoch){oilEpoch=currentOilEpoch;recovery.reset();pressureReceived=false;details.reset();lastOilAuto=-1L;nextOilRetry=0;missingPressureLogged=false;prefs.edit().remove("oil_can_request").remove("oil_time").remove("oil_status_time").remove("oil_pump_time").remove("oil_can_time").remove("oil_detail_time").apply();}
                     int[] intervals=PollSchedule.values(prefs.getAll());poll.configure(intervals);
                     if(!wake.isHeld())wake.acquire(120000);
-                    double progress=read(s,"22380B",2,100.0/65535,0);
-                    if(!Double.isFinite(progress)||progress<0||progress>100){if(oilRecoveryPending){blockOilAuto("Dato FAP assente dopo acquisizione");oilRecoveryPending=false;resumeAfterDiagnostic=true;}bad++;prefs.edit().putInt("quality_good",good).putInt("quality_bad",bad).apply();CycleStats.Entry interrupted=cycle.finish(false,System.currentTimeMillis());saveCycle(interrupted);if(interrupted!=null&&!lossReported&&prefs.getBoolean("alert_interrupted",prefs.getBoolean("loss_alert",true))){lossReported=true;alert("Possibile rigenerazione interrotta","Dati FAP non disponibili; esito del ciclo sconosciuto.");}regen.gap();clog=Double.NaN;temp=Double.NaN;km=Double.NaN;pressure=Double.NaN;sample=0;poll.reset();status("Centralina: dato rigenerazione non disponibile",false,true);
+                    FapCheck.Read retryFap=null;
+                    if(sessionValid && missing==0 && !MainActivity.diagnosticsVisible && prefs.getLong("dtc_request",0)==0){
+                        retryFap=()->{
+                            sleep(500);
+                            if(!running||MainActivity.diagnosticsVisible||prefs.getLong("dtc_request",0)!=0)return null;
+                            return cmd(s,"22380B");
+                        };
+                    }
+                    FapCheck check=new FapCheck(()->cmd(s,"22380B"),retryFap);
+                    if(!running)break;
+                    double progress=check.progress;
+                    if(sessionValid && (check.second!=null||!Double.isFinite(progress))){
+                        if(Double.isFinite(progress))recoveredFap++;else failedFap++;
+                        String note=check.trace(previousTask);
+                        prefs.edit().putString("last_fap_gap",ConnectionLog.date(System.currentTimeMillis())+" · "+note+
+                            " · recuperi "+recoveredFap+" · letture fallite "+failedFap).apply();
+                        ConnectionLog.add(prefs,note);
+                    }
+                    if(sessionValid && (previousTask.startsWith("010C ")||previousTask.startsWith("0105 ")||previousTask.startsWith("AdBlue "))){
+                        String result=!Double.isFinite(progress)?"NO DATA o risposta non valida":check.second==null?"OK":"OK al secondo tentativo";
+                        prefs.edit().putString("after_sensor_fap",ConnectionLog.date(System.currentTimeMillis())+
+                            " · "+previousTask+" → 22380B "+result+" · controlli "+(++checkedFap)+
+                            " · recuperi FAP totali "+recoveredFap+" · errori FAP totali "+failedFap).apply();
+                    }
+                    previousTask="FAP";
+                    if(!Double.isFinite(progress)||progress<0||progress>100){recovery.reset();details.reset();if(oilRecoveryPending){blockOilAuto("Dato FAP assente dopo acquisizione");oilRecoveryPending=false;resumeAfterDiagnostic=true;}bad++;prefs.edit().putInt("quality_good",good).putInt("quality_bad",bad).apply();CycleStats.Entry interrupted=cycle.finish(false,System.currentTimeMillis());saveCycle(interrupted);if(interrupted!=null&&!lossReported&&prefs.getBoolean("alert_interrupted",prefs.getBoolean("loss_alert",true))){lossReported=true;alert("Possibile rigenerazione interrotta","Dati FAP non disponibili; esito del ciclo sconosciuto.");}regen.gap();clog=Double.NaN;temp=Double.NaN;km=Double.NaN;pressure=Double.NaN;sample=0;poll.reset();status("Centralina: dato rigenerazione non disponibile",false,true,missing==0 && sessionValid && prefs.getBoolean("connected",false));
                         // Diagnostics can remain usable with ignition on and engine off even when the proprietary FAP PID is absent.
                         boolean diagnosticReply=false;
                         if(MainActivity.diagnosticsVisible){
@@ -141,7 +218,7 @@ public class MonitorService extends Service {
                         if(!diagnosticReply){prefs.edit().remove("dtc_link_time").putBoolean("dtc_can_clear",false).apply();if(++missing>=3)throw new IOException("PID senza risposta");}else missing=0;
                         sleep(3000);continue;}
                     missing=0;good++;prefs.edit().putInt("quality_good",good).putInt("quality_bad",bad).apply();long now=System.currentTimeMillis();
-                    if(!sessionValid){sessionValid=true;boolean hidden=!MainActivity.visible;String detail=origin+(hidden?" · interfaccia non visibile":" · interfaccia visibile");SharedPreferences.Editor ed=prefs.edit().putLong("last_connection",now).putString("last_connection_detail",detail);if(hidden)ed.putLong("last_background_connection",now);ed.apply();ConnectionLog.add(prefs,"Prima risposta ECU: "+detail);if(hidden&&prefs.getBoolean("connection_notice",false))nm.notify(77,notification("connection_info","Stelvio DPF connesso","Prima risposta ECU ricevuta in background.",false));}String event=regen.update(progress,now);markDiagnosticLink(regen.confirmed==1||regen.last==1);
+                    if(!sessionValid){sessionValid=true;enteredVehicle();main.post(parking::connected);boolean hidden=!MainActivity.visible;String detail=origin+(hidden?" · interfaccia non visibile":" · interfaccia visibile");SharedPreferences.Editor ed=prefs.edit().putLong("last_connection",now).putString("last_connection_detail",detail);if(hidden)ed.putLong("last_background_connection",now);ed.apply();ConnectionLog.add(prefs,"Prima risposta ECU: "+detail);if(hidden&&prefs.getBoolean("connection_notice",false))nm.notify(77,notification("connection_info","Stelvio DPF connesso","Prima risposta ECU ricevuta in background.",false));}String event=regen.update(progress,now);markDiagnosticLink(regen.confirmed==1||regen.last==1);
                     if(event.equals("start")||event.equals("detected")){cycle.begin(now,km,event.equals("detected"));cycle.clogStart=Double.NaN; prefs.edit().remove("temp_trace").remove("cycle_initial").remove("cycle_peak").apply();}
                     if(regen.confirmed==1)cycle.observe(now,Double.NaN);
                     sample++;
@@ -156,6 +233,11 @@ public class MonitorService extends Service {
                     if(!running)break;
                     if(oilRecoveryPending){
                         if(!Double.isFinite(clog)||clog<0||clog>1000){blockOilAuto("Intasamento FAP non disponibile dopo acquisizione");resumeAfterDiagnostic=true;}
+                        else if(pressureReceived&&prefs.getBoolean("oil_retry_used",false)&&oilEpoch==prefs.getLong("oil_epoch",0)){
+                            prefs.edit().remove("oil_retry_used").remove("oil_retry_stage").apply();
+                            ConnectionLog.add(prefs,"Oil Monitor: pressione ricevuta e ripresa FAP confermata");
+                        }
+                        pressureReceived=false;
                         oilRecoveryPending=false;
                     }
                     if(resumeAfterDiagnostic&&Double.isFinite(clog)&&clog>=0&&clog<=1000){resumeAfterDiagnostic=false;ConnectionLog.add(prefs,"Dopo diagnosi: letture FAP confermate");}
@@ -176,7 +258,7 @@ public class MonitorService extends Service {
                     }
                     if(event.equals("end")){cycle.clogEnd=clog;alert("Ciclo non più rilevato","Avanzamento tornato inattivo: completamento da verificare.");saveCycle(cycle.finish(true,now));if(trip.start>0)trip.cycles++;}
                     if(justReady&&(startAlert||endAlert))confirmDpf(true);
-                    if(prefs.getLong("dtc_request",0)>0){prefs.edit().remove("oil_time").remove("oil_status_time").remove("oil_pump_time").remove("oil_can_time").remove("oil_manual_time").apply();resumeAfterDiagnostic=true;handleDiagnostic(s,regen.confirmed==1||regen.last==1);poll.reset();clog=Double.NaN;temp=Double.NaN;km=Double.NaN;pressure=Double.NaN;sample=0;refreshMonitorNotice();DpfWidget.update(this);continue;}
+                    if(prefs.getLong("dtc_request",0)>0){recovery.reset();details.reset();prefs.edit().remove("oil_time").remove("oil_status_time").remove("oil_pump_time").remove("oil_can_time").remove("oil_detail_time").apply();resumeAfterDiagnostic=true;handleDiagnostic(s,regen.confirmed==1||regen.last==1);poll.reset();clog=Double.NaN;temp=Double.NaN;km=Double.NaN;pressure=Double.NaN;sample=0;refreshMonitorNotice();DpfWidget.update(this);continue;}
                     if(refreshTemp&&running){
                         poll.mark(0,SystemClock.elapsedRealtime());temp=read(s,"2218DE",2,0.02,-40);
                         if(trip.start>0&&Double.isFinite(temp)){trip.observeTemperature(temp);prefs.edit().putString("session_summary",trip.summary()).apply();}
@@ -187,8 +269,42 @@ public class MonitorService extends Service {
                     if(refreshPressure&&running){poll.mark(6,SystemClock.elapsedRealtime());pressure=read(s,"2218E2",2,1,0);if(Double.isFinite(pressure))pressure=((int)pressure)&255;if(running)prefs.edit().putString("pressure",format(pressure,"mbar")).putLong("pressure_updated",System.currentTimeMillis()).apply();
                     }
                     if(refreshDistance&&running){poll.mark(1,SystemClock.elapsedRealtime());km=read(s,"223807",3,0.1,0);prefs.edit().putString("km",format(km,"km")).putLong("km_time",System.currentTimeMillis()).apply();}
+                    // One ordinary read per eligible FAP pass. Keep the CAN capture on its own timer.
+                    java.util.Map<String,?> oilState=prefs.getAll();
+                    boolean healthyFap=running&&dpfReady.isAnnounced()&&sample>=2&&regen.confirmed==0&&event.equals("idle")
+                        &&Double.isFinite(clog)&&clog>=0&&clog<=1000&&!MainActivity.diagnosticsVisible
+                        &&oilEpoch==prefs.getLong("oil_epoch",0);
+                    if(recovery.ready(oilState,healthyFap,SystemClock.elapsedRealtime())){
+                        // Keep backoff across reconnects until both pressure and FAP have responded.
+                        long stableSeconds=OilProbe.Recovery.waitMs(oilState)/1000L;
+                        int stage=Math.min(2,OilProbe.Recovery.stage(oilState)+1);
+                        prefs.edit().putBoolean("oil_retry_used",true).putInt("oil_retry_stage",stage)
+                            .remove("oil_auto_blocked").remove("oil_auto_fault").apply();
+                        recovery.reset();
+                        nextOilRetry=0;lastOilAuto=-1L;missingPressureLogged=false;
+                        ConnectionLog.add(prefs,"Oil Monitor: riabilitato dopo "+stableSeconds+" s di letture FAP stabili");
+                    }
+                    if(!OilProbe.detailWindow(oilState)||MainActivity.diagnosticsVisible||regen.confirmed!=0||!event.equals("idle")){
+                        details.reset();
+                    }else if(running&&dpfReady.isAnnounced()&&sample>=2&&Double.isFinite(clog)&&clog>=0&&clog<=1000&&oilEpoch==prefs.getLong("oil_epoch",0)){
+                        String car=ExtraSensors.tankProfile(oilState);
+                        if(details.due(SystemClock.elapsedRealtime(),car)){
+                            previousTask="olio "+details.request();
+                            String reply=cmd(s,details.request());
+                            java.util.Map<String,?> after=prefs.getAll();
+                            if(!running||MainActivity.diagnosticsVisible||!OilProbe.detailWindow(after)||oilEpoch!=prefs.getLong("oil_epoch",0)||!car.equals(ExtraSensors.tankProfile(after))){
+                                details.reset();
+                            }else if(details.accept(reply,SystemClock.elapsedRealtime())){
+                                prefs.edit().putString("oil_level",details.level()).putString("oil_degrade",details.degrade())
+                                    .putString("oil_since",details.since()).putString("oil_next",details.remaining())
+                                    .putString("oil_detail_profile",car).putLong("oil_detail_epoch",oilEpoch)
+                                    .putLong("oil_detail_time",System.currentTimeMillis()).putString("oil_detail_trace",details.report()).apply();
+                            }
+                        }
+                    }
                     if(running&&dpfReady.isAnnounced()&&regen.confirmed==0&&event.equals("idle")&&sample>=2&&prefs.getBoolean("adblue_read",true)&&SystemClock.elapsedRealtime()-lastAdblueAttempt>=intervals[6]){
                         // Standard 01 85; only when idle, in place of an optional sensor slot. Restore FAP configuration.
+                        previousTask="AdBlue 0185"+(adblueDirect?" DA01":" DB33");
                         lastAdblueAttempt=SystemClock.elapsedRealtime();
                         String tankProfile=ExtraSensors.tankProfile(prefs.getAll());
                         StringBuilder adblueTrace=new StringBuilder();
@@ -205,73 +321,9 @@ public class MonitorService extends Service {
                             ed.apply();
                         }
                         if(!Double.isFinite(level))adblueDirect=!adblueDirect;
-                    }else if(running&&dpfReady.isAnnounced()&&regen.confirmed==0&&event.equals("idle")&&sample>=2&&requestAt>0&&requestAt==prefs.getLong("oil_can_request",0)&&prefs.getBoolean("oil_read",false)&&MainActivity.visible&&!MainActivity.diagnosticsVisible&&prefs.getLong("dtc_request",0)==0&&System.currentTimeMillis()>=requestAt&&System.currentTimeMillis()-requestAt<=45000L){
-                        // One explicit parked test. Do not schedule CAN capture while driving.
-                        String profile=ExtraSensors.tankProfile(prefs.getAll());
-                        long epoch=prefs.getLong("oil_epoch",0);
-                        prefs.edit().remove("oil_can_request").remove("oil_can_time").remove("oil_manual_time").putBoolean("oil_can_busy",true).putString("oil_can_note","Test in corso").apply();
-                        StringBuilder trace=new StringBuilder();OilProbe.CanSample oil=new OilProbe.CanSample();double level=Double.NaN,degrade=Double.NaN,since=Double.NaN,next=Double.NaN;boolean complete=false;String note="Nessun campione valido";
-                        try{
-                            if(!oilTestAllowed(epoch,profile)||!oilParked(s,trace)){note="Test annullato: sosta o stato FAP non confermati";}
-                            else {
-                                String[] requests={"22194E","223813","222001","22380E","223810"};
-                                int[] bytes={2,2,3,3,2};
-                                double[] scale={0.1,100.0/65535,0.1,0.1,10.0};
-                                double[] data={Double.NaN,Double.NaN,Double.NaN,Double.NaN,Double.NaN};
-                                long deadline=SystemClock.elapsedRealtime()+15000L;
-                                boolean interrupted=false;
-                                for(int j=0;j<requests.length;j++){
-                                    if(SystemClock.elapsedRealtime()>=deadline)break;
-                                    if(!oilTestAllowed(epoch,profile)||!oilParked(s,trace)||!oilTestAllowed(epoch,profile)){interrupted=true;break;}
-                                    String raw=cmd(s,requests[j]);
-                                    trace.append(requests[j]+" : ").append(OilProbe.trace(raw)).append('\n');
-                                    data[j]=OilProbe.did(requests[j],raw,bytes[j],scale[j]);
-                                }
-                                level=data[0];degrade=data[1];since=OilProbe.distanceSince(data[2],data[3]);next=data[4];
-                                if(!interrupted&&oilTestAllowed(epoch,profile)&&oilParked(s,trace)&&oilTestAllowed(epoch,profile)){
-                                    prefs.edit().remove("updated").remove("metrics_updated").remove("pressure_updated").remove("km_time").remove("clog_updated").apply();
-                                    String[] rawCan={null};
-                                    OilProbe.capture(command->cmd(s,command),()->{rawCan[0]=listenOilCan(s);return rawCan[0];},()->sleep(300),line->trace.append(line).append('\n'));
-                                    oil=OilProbe.sample(rawCan[0]);
-                                    poll.reset();clog=Double.NaN;temp=Double.NaN;km=Double.NaN;pressure=Double.NaN;
-                                    complete=true;
-                                    note="Campioni sperimentali · verificare con strumento indipendente";
-                                }else note="Test interrotto: sosta o stato FAP non confermati";
-                                trace.append("Pressione candidata: ").append(OilProbe.formatted(oil.pressure,"bar",1)).append('\n');
-                                trace.append("Temperatura candidata: ").append(OilProbe.formatted(oil.temperature,"°C",0)).append('\n');
-                                trace.append("Min / max CAN: ").append(OilProbe.formatted(oil.min,"bar",1)).append(" / ").append(OilProbe.formatted(oil.max,"bar",1)).append('\n');
-                                trace.append("Livello candidato: ").append(OilProbe.formatted(level,"mm",1)).append('\n');
-                                trace.append("Degrado candidato: ").append(OilProbe.formatted(degrade,"%",1)).append('\n');
-                                trace.append("Km dal cambio: ").append(OilProbe.formatted(since,"km",0)).append('\n');
-                                trace.append("Km al cambio: ").append(OilProbe.formatted(next,"km",0)).append('\n');
-                            }
-                        }catch(Exception e){
-                            note="Test interrotto · recupero connessione FAP";
-                            trace.append("Errore: ").append(e.getClass().getSimpleName()).append(" ").append(e.getMessage());
-                            resumeAfterDiagnostic=true;
-                            throw e;
-                        }finally{
-                            lastOilAuto=SystemClock.elapsedRealtime();
-                            SharedPreferences.Editor ed=prefs.edit().putBoolean("oil_can_busy",false).putString("oil_can_note",note).putLong("oil_attempt_time",System.currentTimeMillis()).putString("oil_trace",trace.toString());
-                            if(complete&&oilTestAllowed(epoch,profile)){
-                                ed.putString("oil_can_value",OilProbe.formatted(oil.pressure,"bar",1))
-                                    .putString("oil_can_temp",OilProbe.formatted(oil.temperature,"°C",0))
-                                    .putString("oil_level",OilProbe.formatted(level,"mm",1))
-                                    .putString("oil_degrade",OilProbe.formatted(degrade,"%",1))
-                                    .putString("oil_since",OilProbe.formatted(since,"km",0))
-                                    .putString("oil_next",OilProbe.formatted(next,"km",0))
-                                    .putString("oil_min",OilProbe.formatted(oil.min,"bar",1))
-                                    .putString("oil_max",OilProbe.formatted(oil.max,"bar",1))
-                                    .putString("oil_profile",profile).putLong("oil_sample_epoch",epoch).putLong("oil_can_time",System.currentTimeMillis()).putBoolean("oil_can_auto_sample",false)
-                                    .putString("oil_manual_profile",profile).putLong("oil_manual_epoch",epoch).putLong("oil_manual_time",System.currentTimeMillis());
-                                java.util.Map<String,?> old=prefs.getAll();
-                                ed.putString("oil_history_profile",profile)
-                                    .putString("oil_pressure_history",OilProbe.appendPoint(OilProbe.history(old,"oil_pressure_history"),oil.pressure))
-                                    .putString("oil_temperature_history",OilProbe.appendPoint(OilProbe.history(old,"oil_temperature_history"),oil.temperature));
-                            }
-                            ed.apply();
-                        }
-                    }else if(running&&dpfReady.isAnnounced()&&regen.confirmed==0&&event.equals("idle")&&sample>=2&&Double.isFinite(clog)&&clog>=0&&clog<=1000&&OilProbe.autoEnabled(prefs.getAll())&&requestAt==0&&prefs.getLong("oil_can_request",0)==0&&!MainActivity.diagnosticsVisible&&prefs.getLong("dtc_request",0)==0&&OilProbe.autoDue(lastOilAuto,SystemClock.elapsedRealtime(),OilProbe.autoInterval(prefs.getAll()))){
+                    }else if(running&&dpfReady.isAnnounced()&&regen.confirmed==0&&event.equals("idle")&&sample>=2&&Double.isFinite(clog)&&clog>=0&&clog<=1000&&OilProbe.automaticWindow(prefs.getAll())&&SystemClock.elapsedRealtime()>=nextOilRetry&&!MainActivity.diagnosticsVisible&&prefs.getLong("dtc_request",0)==0&&!engine.deferOil(prefs.getBoolean("extra_sensors",false),prefs.getBoolean("battery_read",true)&&prefs.getBoolean("battery_soc",true),poll,SystemClock.elapsedRealtime())&&OilProbe.autoDue(lastOilAuto,SystemClock.elapsedRealtime(),OilProbe.autoInterval(prefs.getAll()))){
+                        previousTask="Oil Monitor CAN";
+                        engine.oilTurn();
                         String profile=ExtraSensors.tankProfile(prefs.getAll());
                         long epoch=prefs.getLong("oil_epoch",0);
                         lastOilAuto=SystemClock.elapsedRealtime();
@@ -284,8 +336,9 @@ public class MonitorService extends Service {
                                 double currentProgress=OilProbe.did("22380B",rawProgress,2,100.0/65535);
                                 trace.append("22380B : ").append(OilProbe.trace(rawProgress)).append('\n');
                                 if(oilAutoAllowed(epoch,profile)&&Double.isFinite(currentProgress)&&(currentProgress<=0.1||currentProgress>=99.9)){
-                                    prefs.edit().remove("updated").remove("metrics_updated").remove("pressure_updated").remove("km_time").remove("clog_updated").apply();
+                                    // A scheduled CAN capture is not a disconnect. Keep original FAP timestamps until fresh replies or expiry.
                                     String[] rawCan={null};
+                                    pressureReceived=false;
                                     oilRecoveryPending=true;
                                     OilProbe.capture(command->cmd(s,command),()->{rawCan[0]=listenOilCan(s);return rawCan[0];},()->sleep(300),line->trace.append(line).append('\n'),()->oilAutoAllowed(epoch,profile)&&SystemClock.elapsedRealtime()-started<OilProbe.AUTO_WINDOW_MS);
                                     // Always refresh primary FAP values and require two normal progress samples before the next capture.
@@ -298,10 +351,19 @@ public class MonitorService extends Service {
                                         if(SystemClock.elapsedRealtime()-started>OilProbe.AUTO_WINDOW_MS){
                                             blockOilAuto("Passaggio CAN/FAP troppo lungo");
                                         }else if(oil.frames==0||!Double.isFinite(oil.pressure)){
-                                            blockOilAuto("Pressione CAN non disponibile");
+                                            long retry=missingPressureLogged?OilProbe.RETRY_MS:OilProbe.autoInterval(prefs.getAll());
+                                            nextOilRetry=SystemClock.elapsedRealtime()+retry;
+                                            ConnectionLog.add(prefs,"Oil Monitor: campione assente, nuovo tentativo dopo almeno "+retry/1000+" s");
+                                            SharedPreferences.Editor miss=prefs.edit().putString("oil_can_note","Pressione CAN non disponibile");
+                                            if(SampleGap.keep(prefs.getLong("oil_can_time",0),System.currentTimeMillis(),missingPressureLogged,true))
+                                                miss.putBoolean("oil_can_gap",true);
+                                            else miss.remove("oil_can_time").remove("oil_can_gap");
+                                            miss.apply();
+                                            missingPressureLogged=true;
                                         }else{
+                                            pressureReceived=true;missingPressureLogged=false;
                                             java.util.Map<String,?> old=prefs.getAll();
-                                            prefs.edit().putString("oil_can_value",OilProbe.formatted(oil.pressure,"bar",1))
+                                            prefs.edit().remove("oil_can_gap").putString("oil_can_value",OilProbe.formatted(oil.pressure,"bar",1))
                                                 .putString("oil_can_temp",OilProbe.formatted(oil.temperature,"°C",0))
                                                 .putString("oil_min",OilProbe.formatted(oil.min,"bar",1)).putString("oil_max",OilProbe.formatted(oil.max,"bar",1))
                                                 .putString("oil_profile",profile).putLong("oil_sample_epoch",epoch).putLong("oil_can_time",System.currentTimeMillis()).putBoolean("oil_can_auto_sample",true)
@@ -325,16 +387,39 @@ public class MonitorService extends Service {
                                 prefs.edit().putBoolean("oil_can_busy",false).putLong("oil_attempt_time",System.currentTimeMillis()).putString("oil_trace",trace.toString()).apply();
                             }
                         }
-                    }else if(refreshMetrics&&running&&dpfReady.isAnnounced()&&(prefs.getBoolean("extra_sensors",false)||prefs.getBoolean("battery_read",true))){
-                        // At most one extra request per metrics refresh; keep primary FAP requests first.
-                        java.util.ArrayList<Integer> slots=new java.util.ArrayList<>();
-                        if(prefs.getBoolean("battery_read",true)||prefs.getBoolean("extra_sensors",false))slots.add(0);if(prefs.getBoolean("battery_read",true)&&prefs.getBoolean("battery_soc",true))slots.add(3);
-                        if(prefs.getBoolean("extra_sensors",false)){slots.add(1);slots.add(2);}
-                        int index=-1;
-                        for(int k=0;k<slots.size();k++){int candidate=slots.get(extraIndex++%slots.size());if(poll.due(candidate==0?2:candidate==3?3:candidate==1?4:5,SystemClock.elapsedRealtime())){index=candidate;break;}}
-                        if(index>=0){poll.mark(index==0?2:index==3?3:index==1?4:5,SystemClock.elapsedRealtime());String key=index==0?"volts":index==1?"rpm":index==2?"coolant":"soc";String unit=index==0?"V":index==1?"rpm":index==2?"°C":"%";
-                        String reply=cmd(s,index==0?"ATRV":index==1?"010C":index==2?"0105":"2219BD");double val=index==0?ExtraSensors.voltage(reply):index==1?ExtraSensors.mode01(reply,"0C",2,.25,0):index==2?ExtraSensors.mode01(reply,"05",1,1,-40):ExtraSensors.soc(reply);
-                        SharedPreferences.Editor extraEditor=prefs.edit().putString(key,format(val,unit));if(Double.isFinite(val))extraEditor.putLong(key+"_time",System.currentTimeMillis());else extraEditor.remove(key+"_time");extraEditor.apply();
+                     }else if(running&&dpfReady.isAnnounced()&&(prefs.getBoolean("extra_sensors",false)||prefs.getBoolean("battery_read",true))){
+                        boolean extras=prefs.getBoolean("extra_sensors",false);
+                        int index=engine.choose(extras,prefs.getBoolean("battery_read",true)&&prefs.getBoolean("battery_soc",true),poll,SystemClock.elapsedRealtime());
+                        if(!extras && index<0 && refreshMetrics){
+                            for(int k=0;k<2;k++){
+                                int candidate=(extraIndex++ & 1);
+                                if(candidate==1 && !(prefs.getBoolean("battery_read",true)&&prefs.getBoolean("battery_soc",true)))continue;
+                                if(poll.due(2+candidate,SystemClock.elapsedRealtime())){index=candidate==0?0:3;break;}
+                            }
+                        }
+                        if(index>=0){
+                        poll.mark(index==0?2:index==3?3:index==1?4:5,SystemClock.elapsedRealtime());
+                        String key=index==0?"volts":index==1?"rpm":index==2?"coolant":"soc";
+                        String unit=index==0?"V":index==1?"rpm":index==2?"°C":"%";
+                        previousTask=index==1?"010C RPM":index==2?"0105 refrigerante":index==0?"ATRV":"2219BD IBS";
+                        double val;
+                        if(index==1||index==2){
+                            String route=engine.directFor(index==1)?" DA10":" DB33";
+                            previousTask+=route;
+                            StringBuilder trace=new StringBuilder(ConnectionLog.date(System.currentTimeMillis())).append(route).append(" ");
+                            try{
+                                val=engine.read(command->cmd(s,command),index==1,trace);
+                                trace.append(Double.isFinite(val)?format(val,unit):"nessun valore valido");
+                            }finally{prefs.edit().putString(key+"_trace",trace.toString()).apply();}
+                        }else val=index==0?ExtraSensors.voltage(cmd(s,"ATRV")):ExtraSensors.soc(cmd(s,"2219BD"));
+                        SharedPreferences.Editor extraEditor=prefs.edit();
+                        long readAt=System.currentTimeMillis();
+                        if(Double.isFinite(val)){
+                            extraEditor.putString(key,format(val,unit)).putLong(key+"_time",readAt).remove(key+"_gap");
+                        }else if((index==1||index==2) && SampleGap.keep(prefs.getLong(key+"_time",0),readAt,prefs.getBoolean(key+"_gap",false),false)){
+                            extraEditor.putBoolean(key+"_gap",true);
+                        }else extraEditor.putString(key,"—").remove(key+"_time").remove(key+"_gap");
+                        extraEditor.apply();
                         if(index==0&&Double.isFinite(val)){double threshold=prefs.getInt("low_voltage_tenths",115)/10.0;if(val<threshold)lowCount++;else{lowCount=0;if(val>threshold+.5)lowVoltage=false;}if(lowCount>=2&&!lowVoltage&&prefs.getBoolean("low_voltage_alert",false)&&dpfReady.isAnnounced()&&event.equals("idle")){lowVoltage=true;alert("Tensione OBD bassa","Due campioni sotto soglia: verifica la batteria, non è una diagnosi.");}}
                         }
                     }
@@ -348,9 +433,17 @@ public class MonitorService extends Service {
                     refreshMonitorNotice();DpfWidget.update(this);sleep(intervals[1]);
                 }
             }catch(Exception e){if(running&&oilRecoveryPending){blockOilAuto("Ripresa FAP non riuscita");resumeAfterDiagnostic=true;}if(running&&!classicPhase.isEmpty())ConnectionLog.add(prefs,"SPP: "+classicPhase+" — "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage()));if(running&&seenAdapter&&!dpfReady.isAnnounced()&&prefs.getBoolean("failure_notice",false)&&SystemClock.elapsedRealtime()-lastFailureNotice>120000){lastFailureNotice=SystemClock.elapsedRealtime();alert("Lettura FAP non disponibile","Tentativo di comunicazione OBD non riuscito; nuova ricerca automatica.");}lostWhileRunning=running&&dpfReady.isAnnounced();if(running)status("In attesa: "+(e.getMessage()==null?"connessione non disponibile":e.getMessage()),false);}
-            finally{resetDiagnosticLink();if(trip.start>0){String row=ConnectionLog.date(trip.start)+" · "+trip.summary();prefs.edit().putString("session_history",AlertEvents.append(prefs.getString("session_history",""),row,40)).remove("session_summary").apply();}CycleStats.Entry interrupted=cycle.finish(false,System.currentTimeMillis());saveCycle(interrupted);close();regen.gap();if(wake.isHeld())wake.release();if(sessionValid){prefs.edit().putLong("last_disconnect",System.currentTimeMillis()).apply();ConnectionLog.add(prefs,"Sessione ECU interrotta");}origin="Riconnessione automatica";if(lostWhileRunning&&!lossReported&&(interrupted!=null?prefs.getBoolean("alert_interrupted",prefs.getBoolean("loss_alert",true)):prefs.getBoolean("loss_alert",true)))alert(interrupted!=null?"Possibile rigenerazione interrotta":"Comunicazione centralina interrotta","Può dipendere anche dallo spegnimento dell’auto. Nuovo tentativo automatico.");}
+            finally{resetDiagnosticLink();if(trip.start>0){String row=ConnectionLog.date(trip.start)+" · "+trip.summary();prefs.edit().putString("session_history",AlertEvents.append(prefs.getString("session_history",""),row,40)).remove("session_summary").apply();}CycleStats.Entry interrupted=cycle.finish(false,System.currentTimeMillis());saveCycle(interrupted);close();regen.gap();if(wake.isHeld())wake.release();if(sessionValid){leftVehicle();if(running&&!resumeAfterDiagnostic&&!oilRecoveryPending)main.post(parking::lost);else main.post(parking::cancelSession);prefs.edit().putLong("last_disconnect",System.currentTimeMillis()).apply();ConnectionLog.add(prefs,"Sessione ECU interrotta");}origin="Riconnessione automatica";if(lostWhileRunning&&!lossReported&&(interrupted!=null?prefs.getBoolean("alert_interrupted",prefs.getBoolean("loss_alert",true)):prefs.getBoolean("loss_alert",true)))alert(interrupted!=null?"Possibile rigenerazione interrotta":"Comunicazione centralina interrotta","Può dipendere anche dallo spegnimento dell’auto. Nuovo tentativo automatico.");}
             // A diagnostic recovery gets one prompt reconnect even in manual monitoring mode.
-            if(running&&!prefs.getBoolean("auto",false)&&!resumeAfterDiagnostic){main.post(()->stopSelf());break;}
+            if(running&&!prefs.getBoolean("auto",false)&&!resumeAfterDiagnostic){main.post(()->{
+                if(parking.candidate!=null||prefs.getBoolean("park_auto",false)&&prefs.getBoolean("park_voice",false))
+                    main.postDelayed(()->{
+                        if(!running)return;
+                        if(!prefs.getBoolean("auto",false))stopSelf();
+                        else {worker=new Thread(()->loop(addr),"elm-worker");worker.start();}
+                    },38000);
+                else stopSelf();
+            });break;}
             if(running)try{synchronized(retryLock){if(!retryNow)retryLock.wait(resumeAfterDiagnostic?1500:(prefs.getBoolean("eco_wait",false)?60000:30000));retryNow=false;}}catch(InterruptedException ignored){}
         }
     }
@@ -460,5 +553,5 @@ public class MonitorService extends Service {
     private void alert(String title,String message){if(!running)return;String key=AlertEvents.key(title);if(!key.isEmpty()&&!prefs.getBoolean(key,true)){logAlert(title,"Avviso disattivato");return;}logAlert(title,"Notifica / avvisi richiesti");boolean vibration=prefs.getBoolean("vibrate",true),direct=prefs.getBoolean("vibration_direct",false)||prefs.getBoolean("priority_vibration",true);if(AlertEvents.disconnectOnly(title)){nm.notify(2,notification(vibration&&!direct?AlertChannel.EXIT_HAPTIC:AlertChannel.ID,title,message,false));if(vibration&&direct)main.post(()->{if(running&&outputs!=null){String result=outputs.playDisconnectVibration();prefs.edit().putString("audio_result",result).apply();logAlert(title,result);}});else logAlert(title,vibration?"Doppia vibrazione nativa richiesta, nessun audio.":"Vibrazione disattivata, nessun audio.");return;}nm.notify(2,notification(AlertChannel.select(vibration,direct),title,message,false));main.post(()->{if(running&&outputs!=null)outputs.play(title,prefs.getBoolean("sound",true),prefs.getBoolean("voice",true),vibration&&direct,result->{prefs.edit().putString("audio_result",result).apply();logAlert(title,result);});});}
     private void saveCycle(CycleStats.Entry entry){if(entry==null)return;String line=DateFormat.getDateTimeInstance().format(new Date(entry.end))+" · "+(entry.seconds()/60)+" min "+(entry.seconds()%60)+" s · "+(entry.outcome.equals("end")?"fine osservata, non confermata":"possibile interruzione / dati persi")+(entry.partial?" · inizio non osservato":"")+(Double.isFinite(entry.peak)?" · max "+format(entry.peak,"°C"):"")+(Double.isFinite(entry.clogStart)?" · primo intasamento "+format(entry.clogStart,"%"):"")+(Double.isFinite(entry.clogEnd)?" · ultimo intasamento "+format(entry.clogEnd,"%"):"");String old=prefs.getString("history","");String[] lines=(line+"\n"+old).split("\n");StringBuilder b=new StringBuilder();for(int i=0;i<Math.min(50,lines.length);i++)b.append(lines[i]).append('\n');prefs.edit().putString("history",b.toString()).putString(CycleStats.KEY,CycleStats.append(prefs.getString(CycleStats.KEY,""),entry)).apply();}
     @Override public IBinder onBind(Intent i){return null;}
-    @Override public void onDestroy(){running=false;alive=false;resetDiagnosticLink();main.removeCallbacks(watchdog);ConnectionLog.add(prefs,"Servizio arrestato");close();if(worker!=null)worker.interrupt();if(wake!=null&&wake.isHeld())wake.release();if(carType!=null&&carObserver!=null)carType.removeObserver(carObserver);if(outputs!=null){outputs.close();outputs=null;}prefs.edit().putBoolean("running",false).putBoolean("connected",false).putBoolean("car_projected",false).putString("status","Monitoraggio arrestato").putBoolean("adblue_live",false).remove("oil_can_request").putBoolean("oil_can_busy",false).remove("oil_time").remove("oil_status_time").remove("oil_pump_time").remove("oil_can_time").remove("oil_manual_time").remove("updated").apply();DpfWidget.update(this);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+    @Override public void onDestroy(){synchronized(this){running=false;alive=false;vehicleSession=false;main.removeCallbacks(expireNotice);}if(parking!=null)parking.close();resetDiagnosticLink();main.removeCallbacks(watchdog);ConnectionLog.add(prefs,"Servizio arrestato");close();if(worker!=null)worker.interrupt();if(wake!=null&&wake.isHeld())wake.release();if(carType!=null&&carObserver!=null)carType.removeObserver(carObserver);if(outputs!=null){outputs.close();outputs=null;}prefs.edit().putBoolean("running",false).putBoolean("connected",false).putBoolean("car_projected",false).putString("status","Monitoraggio arrestato").putBoolean("adblue_live",false).remove("oil_can_request").putBoolean("oil_can_busy",false).remove("oil_time").remove("oil_status_time").remove("oil_pump_time").remove("oil_can_time").remove("oil_detail_time").remove("updated").apply();DpfWidget.update(this);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
 }

@@ -1,1 +1,1 @@
-Android Auto con sei riquadri FAP, menu in basso e comandi tramite rotella. Immagine Stelvio o Giulia in base al profilo selezionato, livello AdBlue e stato della batteria nella pagina FAP. La disponibilità della proiezione dipende dalla configurazione di Android Auto.
+Puoi nascondere la notifica di attesa OBD da Audio e vibrazione. Il monitoraggio in auto e gli avvisi FAP hanno canali separati. Trovi il gruppo Telegram in Assistenza e informazioni. https://t.me/+nvUV3g_yNpBiZTE0

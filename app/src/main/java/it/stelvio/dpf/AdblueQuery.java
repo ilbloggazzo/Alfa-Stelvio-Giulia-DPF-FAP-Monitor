@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 
 /** Serialized read-only transaction. Try physical ECU 01 or functional CAN, never both in one slot. */
 final class AdblueQuery {
+    static final boolean INITIAL_DIRECT=true;
     interface Exchange { String command(String command) throws Exception; }
     private static boolean ok(String reply) {
         return reply != null && reply.trim().toUpperCase(Locale.ROOT).equals("OK");

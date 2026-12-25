@@ -125,7 +125,7 @@ final class OilProbe {
         }
         return zero;
     }
-    static final long AUTO_DEFAULT_MS=5000L,AUTO_WINDOW_MS=8000L,MANUAL_DATA_MS=600000L;
+    static final long AUTO_DEFAULT_MS=5000L,AUTO_WINDOW_MS=8000L,DETAIL_DATA_MS=180000L;
     static long autoInterval(java.util.Map<String,?> p){
         Object v=p.get("oil_auto_ms");
         if(v instanceof Integer){int n=(Integer)v;if(n==5000||n==10000||n==15000||n==30000||n==60000)return n;}
@@ -135,10 +135,76 @@ final class OilProbe {
         return last<0||now>=last&&now-last>=interval;
     }
     static boolean autoEnabled(java.util.Map<String,?> p){
-        return Boolean.TRUE.equals(p.get("oil_read"))&&Boolean.TRUE.equals(p.get("oil_auto"))&&!Boolean.TRUE.equals(p.get("oil_auto_blocked"));
+        return Boolean.TRUE.equals(p.get("oil_read"))&&!Boolean.TRUE.equals(p.get("oil_auto_blocked"));
     }
-    static boolean manualField(String key){
+    static boolean automaticWindow(java.util.Map<String,?> p){
+        return autoEnabled(p)&&detailWindow(p);
+    }
+    static boolean detailWindow(java.util.Map<String,?> p){
+        return Boolean.TRUE.equals(p.get("oil_read"))&&!Boolean.TRUE.equals(p.get("regen_active"))
+            &&!Boolean.TRUE.equals(p.get("dtc_busy"))
+            &&!pending(p.get("dtc_request"));
+    }
+    private static boolean pending(Object value){
+        return value instanceof Number && ((Number)value).longValue()!=0;
+    }
+    static boolean detailField(String key){
         return "oil_level".equals(key)||"oil_degrade".equals(key)||"oil_since".equals(key)||"oil_next".equals(key);
+    }
+    static final class Recovery {
+        static int stage(java.util.Map<String,?> p){
+            if(!Boolean.TRUE.equals(p.get("oil_retry_used")))return 0;
+            return Integer.valueOf(2).equals(p.get("oil_retry_stage"))?2:1;
+        }
+        static long waitMs(java.util.Map<String,?> p){
+            int n=stage(p);
+            return n==0?60000L:n==1?120000L:300000L;
+        }
+        private long since=-1,last=-1;
+        private String profile;
+        private int lastStage=-1;
+        void reset(){since=last=-1;profile=null;}
+        boolean ready(java.util.Map<String,?> p,boolean healthy,long now){
+            if(!healthy||!detailWindow(p)||!Boolean.TRUE.equals(p.get("oil_auto_blocked"))){
+                reset();return false;
+            }
+            String car=ExtraSensors.tankProfile(p);
+            if(lastStage!=stage(p)||last<0||now<last||now-last>15000L||!car.equals(profile)){
+                since=now;profile=car;lastStage=stage(p);
+            }
+            last=now;
+            return now-since>=waitMs(p);
+        }
+    }
+    static final class Details {
+        private static final String[] IDS={"22194E","223813","222001","22380E","223810"};
+        private static final int[] LENGTH={2,2,3,3,2};
+        private static final double[] SCALE={0.1,100.0/65535,0.1,0.1,10.0};
+        private final double[] data=new double[IDS.length];
+        private final StringBuilder log=new StringBuilder();
+        private int index;
+        private long started, next;
+        private String profile;
+        void reset(){index=0;next=0;profile=null;log.setLength(0);}
+        boolean due(long now,String car){
+            if(!car.equals(profile)||(index>0&&now-started>=90000L))reset();
+            if(now<next)return false;
+            if(index==0){started=now;profile=car;log.setLength(0);}
+            return true;
+        }
+        String request(){return IDS[index];}
+        boolean accept(String raw,long now){
+            log.append(request()).append(" : ").append(trace(raw)).append('\n');
+            data[index]=did(request(),raw,LENGTH[index],SCALE[index]);
+            if(++index<IDS.length)return false;
+            index=0;next=now+60000L;
+            return true;
+        }
+        String report(){return log.toString();}
+        String level(){return formatted(data[0],"mm",1);}
+        String degrade(){return formatted(data[1],"%",1);}
+        String since(){return formatted(distanceSince(data[2],data[3]),"km",0);}
+        String remaining(){return formatted(data[4],"km",0);}
     }
     interface Listen {String run() throws Exception;}
     static double capture(MonitorProtocol.Exchange cmd,Listen listen,MonitorProtocol.Pause pause,java.util.function.Consumer<String> trace)throws Exception{
@@ -166,14 +232,15 @@ final class OilProbe {
         return value;
     }
     static String canDisplay(java.util.Map<String,?> p,boolean connected,long now){
-        return display(p,connected,now,"oil_can_value","bar");
+        return SampleGap.label(p,"oil_can",now,display(p,connected,now,"oil_can_value","bar"),"— bar");
     }
     static String display(java.util.Map<String,?> p,boolean connected,long now,String key,String unit){
-        boolean manual=manualField(key);
-        Object stamp=p.get(manual?"oil_manual_time":"oil_can_time"),v=p.get(key);
-        Object epoch=p.get("oil_epoch"),sample=p.get(manual?"oil_manual_epoch":"oil_sample_epoch");
-        boolean eligible=Boolean.TRUE.equals(p.get("oil_read"))&&!Boolean.TRUE.equals(p.get("regen_active"))&&!Boolean.TRUE.equals(p.get("dtc_busy"))&&(!(p.get("dtc_request") instanceof Long)||(Long)p.get("dtc_request")==0L)&&ExtraSensors.tankProfile(p).equals(p.get(manual?"oil_manual_profile":"oil_profile"))&&java.util.Objects.equals(epoch==null?0L:epoch,sample);
-        long limit=manual?MANUAL_DATA_MS:Boolean.TRUE.equals(p.get("oil_can_auto_sample"))?Math.max(FRESH_MS,2*autoInterval(p)+15000L):FRESH_MS;
+        boolean detail=detailField(key);
+        if(!detail && Boolean.TRUE.equals(p.get("oil_can_gap")) && !"oil_can_value".equals(key))return "— "+unit;
+        Object stamp=p.get(detail?"oil_detail_time":"oil_can_time"),v=p.get(key);
+        Object epoch=p.get("oil_epoch"),sample=p.get(detail?"oil_detail_epoch":"oil_sample_epoch");
+        boolean eligible=Boolean.TRUE.equals(p.get("oil_read"))&&!Boolean.TRUE.equals(p.get("regen_active"))&&!Boolean.TRUE.equals(p.get("dtc_busy"))&&(!(p.get("dtc_request") instanceof Long)||(Long)p.get("dtc_request")==0L)&&ExtraSensors.tankProfile(p).equals(p.get(detail?"oil_detail_profile":"oil_profile"))&&java.util.Objects.equals(epoch==null?0L:epoch,sample);
+        long limit=detail?DETAIL_DATA_MS:Boolean.TRUE.equals(p.get("oil_can_auto_sample"))?Math.max(FRESH_MS,2*autoInterval(p)+15000L):FRESH_MS;
         return eligible&&stamp instanceof Long&&v instanceof String&&PollSchedule.fresh(true,connected,(Long)stamp,now,limit)?(String)v:"— "+unit;
     }
     static boolean fresh(boolean enabled,boolean connected,long stamp,long now){

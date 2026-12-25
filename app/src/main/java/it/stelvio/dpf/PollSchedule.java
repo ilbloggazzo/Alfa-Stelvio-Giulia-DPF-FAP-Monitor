@@ -8,10 +8,22 @@ final class PollSchedule {
     static final int[] MIN={1000,1000,2000,2000,5000,15000,30000};
     static final int[] MAX={10000,5000,30000,30000,60000,180000,300000};
     static final int[] STEP={500,500,1000,1000,5000,15000,30000};
-    static final int[][] PROFILES={{1000,1000,2000,2000,5000,15000,30000},DEFAULTS,{3000,3000,10000,15000,30000,120000,300000}};
-    static final String[] NAMES={"Rapido","Bilanciato","Risparmio"};
+    static final String MANUAL="poll_explicit_v28";
+    private static final int[] LEGACY_FAST={1000,1000,2000,2000,5000,15000,30000};
+    static final int[][] PROFILES={DEFAULTS,{3000,3000,10000,15000,30000,120000,300000}};
+    static final String[] NAMES={"Bilanciato","Risparmio"};
     static int clamp(int index,int ms){int n=Math.max(MIN[index],Math.min(MAX[index],ms));return MIN[index]+((n-MIN[index])/STEP[index])*STEP[index];}
-    static int[] values(java.util.Map<String,?> p){int[] v=DEFAULTS.clone();for(int i=0;i<v.length;i++){Object n=p.get(KEYS[i]);if(n instanceof Integer)v[i]=clamp(i,(Integer)n);}return v;}
+    static int[] values(java.util.Map<String,?> p){
+        int[] v=DEFAULTS.clone();
+        boolean legacy=!Boolean.TRUE.equals(p.get(MANUAL));
+        for(int i=0;i<v.length;i++){
+            Object n=p.get(KEYS[i]);
+            if(n instanceof Integer)v[i]=clamp(i,(Integer)n);
+            legacy &= Integer.valueOf(LEGACY_FAST[i]).equals(n);
+        }
+        // Also cover service startup before the settings activity and legacy backups.
+        return legacy?DEFAULTS.clone():v;
+    }
     static String profile(int[] values){for(int i=0;i<PROFILES.length;i++)if(java.util.Arrays.equals(values,PROFILES[i]))return NAMES[i];return "Personalizzato";}
     static long freshLimit(int index,int[] v){return Math.max(index==5?120000L:index==6?240000L:35000L,2L*v[index]);}
     static boolean fresh(boolean enabled,boolean connected,long time,long now,long limit){return enabled&&connected&&time>0&&now>=time&&now-time<limit;}

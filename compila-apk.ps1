@@ -70,30 +70,30 @@ try {
         Copy-Item $cached $aar
     }
     if((Get-FileHash $aar -Algorithm SHA256).Hash -ne $sdkHash){throw 'SDK di proiezione inatteso.'}
-    Write-Host 'Compilazione ufficiale 2.2.21 (61)...'
+    Write-Host 'Compilazione ufficiale 2.2.53 (93)...'
     & $gradle --no-daemon "-PexistingDebugKey=$key" :app:assembleRelease
     if($LASTEXITCODE -ne 0){throw 'Compilazione Gradle non riuscita.'}
     $dir=Join-Path $PSScriptRoot 'app\build\outputs\apk\release'
     $meta=Get-Content -LiteralPath (Join-Path $dir 'output-metadata.json') -Raw | ConvertFrom-Json
     $e=$meta.elements[0]
-    if($meta.applicationId -ne 'it.stelvio.dpf' -or $e.versionCode -ne 61 -or $e.versionName -ne '2.2.21' -or $e.outputFile -ne 'app-release.apk'){throw 'Identita o versione APK errata.'}
+    if($meta.applicationId -ne 'it.stelvio.dpf' -or $e.versionCode -ne 93 -or $e.versionName -ne '2.2.53' -or $e.outputFile -ne 'app-release.apk'){throw 'Identita o versione APK errata.'}
     $apk=Join-Path $dir 'app-release.apk'
     $signed=& (Join-Path $sdk 'build-tools\35.0.0\apksigner.bat') verify --verbose --print-certs $apk
     if($LASTEXITCODE -ne 0 -or ($signed -join "`n") -notmatch "certificate SHA-256 digest:\s*$expected"){throw 'Firma finale non corrispondente al certificato ufficiale.'}
-    $out=Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.21.apk'
+    $out=Join-Path $PSScriptRoot 'Stelvio_Giulia_DPF_FAP_Monitor_2.2.53.apk'
     Copy-Item -LiteralPath $apk -Destination $out -Force
     if((Get-FileHash $out).Hash -ne (Get-FileHash $apk).Hash){throw 'Errore nella copia APK.'}
     Write-Host "APK firmato e verificato: $out" -ForegroundColor Green
     try {
         $publish=Join-Path $PSScriptRoot 'FTP_UPLOAD'
         New-Item -ItemType Directory -Force $publish | Out-Null
-        $file='Stelvio_Giulia_DPF_FAP_Monitor_2.2.21-61.apk'
+        $file='Stelvio_Giulia_DPF_FAP_Monitor_2.2.53-93.apk'
         $dest=Join-Path $publish $file
         Copy-Item -LiteralPath $out -Destination $dest -Force
         $hash=(Get-FileHash $dest).Hash.ToLowerInvariant()
         if($hash -ne (Get-FileHash $apk).Hash){throw 'Copia FTP non valida.'}
         $notes=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'NOVITA_VERSIONE.txt')).Trim()
-        $info=[ordered]@{versionCode=61;versionName='2.2.21';apk=$file;sha256=$hash;size=(Get-Item $dest).Length;notes=$notes}
+        $info=[ordered]@{versionCode=93;versionName='2.2.53';apk=$file;sha256=$hash;size=(Get-Item $dest).Length;notes=$notes}
         [IO.File]::WriteAllText((Join-Path $publish 'version.json'),($info|ConvertTo-Json),(New-Object System.Text.UTF8Encoding($false)))
         Write-Host 'FTP_UPLOAD pronto localmente. Nessun caricamento effettuato.'
     } catch {Write-Warning "APK pronto, preparazione FTP non riuscita. $($_.Exception.Message)"}
