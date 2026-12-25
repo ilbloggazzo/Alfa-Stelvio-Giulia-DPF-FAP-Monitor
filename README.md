@@ -18,9 +18,12 @@
 
 
 
-> **[2.2.53 · Sorgenti di prova / Test source code](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/tree/preview/2.2.53)** · [ZIP](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/archive/refs/heads/preview/2.2.53.zip)
+> **[Scarica APK 2.2.53 di prova / Download test APK](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/raw/89c6ef3a9c119e6af213be2712ac2175fd8160ad/download/Stelvio_Giulia_DPF_FAP_Monitor_2.2.53.apk)** · [Sorgenti / Source ZIP](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/archive/146c6c34dbbfb6ccc7bad707f29f8bb19a050270.zip)
 >
-> Collaudo in auto da completare. Nessun APK 2.2.53 allegato. / In-car testing pending. No 2.2.53 APK attached.
+> Firma verificata · Collaudo in auto da completare / Signature verified · In-car testing pending
+>
+> SHA-256 `dd8afaa6a61a77d0f4bad66c87889cd30e66ba9d0a892925cafb89772624ddd8`
+
 
 ## Italiano
 
@@ -117,13 +120,21 @@ First-party usage analytics use a random pseudonymous identifier to count instal
   <p><em>Diagnostica OBD · schermata reale v2.2.1, ritagliata per privacy / real earlier-version screenshot, cropped for privacy</em></p>
 </div>
 
-### Android Auto 2.2.21
+### Android Auto 2.2.53 · Colori / Colours
 
-![Stelvio](docs/images/Stelvio-2.2.21.png)
+**Stelvio Blu Misano · Giulia Verde Montreal**
 
-*Stelvio · Dati di esempio / Sample data* · [Vedi la versione Giulia / View Giulia](docs/images/Giulia-2.2.21.png)
+![Anteprima Android Auto con Stelvio Blu Misano e Giulia Verde Montreal](https://raw.githubusercontent.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/89c6ef3a9c119e6af213be2712ac2175fd8160ad/docs/images/Android-Auto-Colori-2.2.53.png)
 
-[Video della versione precedente / Previous version video](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/download/v2.2.9-beta/Anteprima_Android_Auto_2.2.8.mp4)
+*Anteprima con dati di esempio / Preview with sample readings*
+
+**Italiano** — Sul telefono apri **Impostazioni → Aspetto monitor → Colore dell’app**. La scelta viene salvata per ciascun modello. Su Android Auto cambiano l’immagine dell’auto, il logo, i bordi evidenziati, le barre di avanzamento e la scheda selezionata. Lo sfondo resta nero.
+
+**English** — On your phone, open **Settings → Monitor appearance → App colour**. Each model keeps its own selection. Android Auto updates the car image, logo, highlighted borders, progress bars and selected tab. The background stays black.
+
+**10 opzioni / 10 options** · Standard · Rosso Alfa · Rosso Etna · Blu Misano · Blu Montecarlo · Verde Montreal · Verde Visconti · Grigio Vesuvio · Nero Vulcano · Bianco Alfa
+
+[Video storico Android Auto 2.2.8 / Archived Android Auto 2.2.8 video](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases/download/v2.2.9-beta/Anteprima_Android_Auto_2.2.8.mp4)
 
 ## Sviluppo / Development
 
