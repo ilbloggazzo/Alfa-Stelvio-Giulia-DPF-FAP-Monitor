@@ -7,6 +7,7 @@
 
 
   <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases"><img alt="All releases" src="https://img.shields.io/badge/ALL_RELEASES-GitHub-24292f?style=for-the-badge&amp;logo=github"></a>
+  <a href="https://t.me/+nvUV3g_yNpBiZTE0"><img alt="Unisciti alla community Telegram / Join the Telegram community" src="https://img.shields.io/badge/Community-Telegram-168ACD?style=for-the-badge&amp;logo=telegram&amp;logoColor=white"></a>
   <p><img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84"> <img alt="2.2.21" src="https://img.shields.io/badge/Version-2.2.21-blue"> <img alt="GPL-3.0-only" src="https://img.shields.io/badge/License-GPL--3.0--only-blue"></p>
   <p><a href="#italiano">Italiano</a> · <a href="#english">English</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/issues">Issues</a></p>
 </div>
