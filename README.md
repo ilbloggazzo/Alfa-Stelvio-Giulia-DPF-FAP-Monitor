@@ -18,6 +18,10 @@
 
 
 
+> **[2.2.53 · Sorgenti di prova / Test source code](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/tree/preview/2.2.53)** · [ZIP](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/archive/refs/heads/preview/2.2.53.zip)
+>
+> Collaudo in auto da completare. Nessun APK 2.2.53 allegato. / In-car testing pending. No 2.2.53 APK attached.
+
 ## Italiano
 
 Applicazione Android indipendente per monitorare il FAP/DPF di Alfa Romeo Stelvio e Giulia 2.2 diesel attraverso un adattatore OBD compatibile. Nata per avvisare il conducente quando viene rilevata una rigenerazione, anche con l'app non in primo piano. Gratuita e senza pubblicità, con possibilità di sostegno volontario allo sviluppo.
