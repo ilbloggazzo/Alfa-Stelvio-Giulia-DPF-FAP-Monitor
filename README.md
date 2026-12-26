@@ -3,27 +3,30 @@
   <h1>Alfa Stelvio / Giulia DPF &amp; FAP Monitor</h1>
   <p><strong>Rosso Alfa Pro</strong> · Android · OBD-II · DPF monitoring</p>
   <p>Monitoraggio intelligente del filtro antiparticolato / Diesel particulate filter monitoring</p>
-  <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/raw/2adcf2bd1cffac354af63742193d6a022c110d4c/download/Stelvio_Giulia_DPF_FAP_Monitor_2.2.21.apk"><img alt="Download APK 2.2.21" src="https://img.shields.io/badge/DOWNLOAD_APK-2.2.21-C72535?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/raw/2d3516960f9c90b19e994d7a4f569e6f4dd1895d/download/Stelvio_Giulia_DPF_FAP_Monitor_2.2.57.apk"><img alt="Download APK 2.2.57 di prova" src="https://img.shields.io/badge/DOWNLOAD_APK-2.2.57_TEST-C72535?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
 
 
   <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/releases"><img alt="All releases" src="https://img.shields.io/badge/ALL_RELEASES-GitHub-24292f?style=for-the-badge&amp;logo=github"></a>
   <a href="https://t.me/+nvUV3g_yNpBiZTE0"><img alt="Unisciti alla community Telegram / Join the Telegram community" src="https://img.shields.io/badge/Community-Telegram-168ACD?style=for-the-badge&amp;logo=telegram&amp;logoColor=white"></a>
-  <p><img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84"> <img alt="2.2.21" src="https://img.shields.io/badge/Version-2.2.21-blue"> <img alt="GPL-3.0-only" src="https://img.shields.io/badge/License-GPL--3.0--only-blue"></p>
+  <p><img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84"> <img alt="Stable 2.2.21" src="https://img.shields.io/badge/Stable-2.2.21-blue"> <img alt="GPL-3.0-only" src="https://img.shields.io/badge/License-GPL--3.0--only-blue"></p>
   <p><a href="#italiano">Italiano</a> · <a href="#english">English</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/issues">Issues</a></p>
 </div>
 
-> **[APK 2.2.21](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/raw/2adcf2bd1cffac354af63742193d6a022c110d4c/download/Stelvio_Giulia_DPF_FAP_Monitor_2.2.21.apk) · Android Auto 3 × 2**
+## 2.2.57 · Versione di prova / Test build
+
+**[Scarica APK 2.2.57 / Download APK](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/raw/2d3516960f9c90b19e994d7a4f569e6f4dd1895d/download/Stelvio_Giulia_DPF_FAP_Monitor_2.2.57.apk)** · [Sorgenti / Source ZIP](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/archive/34462cce6d3034601a1bac7bdcb2e79e7715ccd8.zip)
+
+Firma verificata · Collaudo in auto da completare / Signature verified · In-car testing pending
+
+**Italiano** · Le brevi perdite di lettura non azzerano più il timer del ciclo. L’avviso di fine richiede due letture valide consecutive con ciclo inattivo. Su Android Auto puoi personalizzare i sei riquadri dal telefono e vedere la pressione olio con Oil Monitor attivo. Durante la rigenerazione, stato e avanzamento si illuminano di arancione. Aggiornate le traduzioni e le opzioni di manutenzione.
+
+**English** · Brief reading gaps no longer reset the cycle timer. The end alert requires two consecutive valid readings showing an inactive cycle. Customize the six Android Auto tiles on your phone and display oil pressure with Oil Monitor enabled. Cycle status and progress turn orange during regeneration. Translations and maintenance options have also been updated.
+
+SHA-256 `32e29e1ef2637798efd525ce31be1aaa86e4eeaf37f7172de8806142c4a83dbe`
+
+> **[APK stabile / Stable APK 2.2.21](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/raw/2adcf2bd1cffac354af63742193d6a022c110d4c/download/Stelvio_Giulia_DPF_FAP_Monitor_2.2.21.apk) · Android Auto 3 × 2**
 >
 > [Sorgenti / Source code](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/tree/release/2.2.21) · SHA-256 `bbe7b2a895d90f23db8c639ecb92c3727efbfa3238dde7d78eca00c39f518635`
-
-
-
-> **[Scarica APK 2.2.53 di prova / Download test APK](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/raw/89c6ef3a9c119e6af213be2712ac2175fd8160ad/download/Stelvio_Giulia_DPF_FAP_Monitor_2.2.53.apk)** · [Sorgenti / Source ZIP](https://github.com/ilbloggazzo/Alfa-Stelvio-Giulia-DPF-FAP-Monitor/archive/146c6c34dbbfb6ccc7bad707f29f8bb19a050270.zip)
->
-> Firma verificata · Collaudo in auto da completare / Signature verified · In-car testing pending
->
-> SHA-256 `dd8afaa6a61a77d0f4bad66c87889cd30e66ba9d0a892925cafb89772624ddd8`
-
 
 ## Italiano
 
