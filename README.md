@@ -119,8 +119,8 @@ First-party usage analytics use a random pseudonymous identifier to count instal
 ## Screenshot / Screenshots
 
 <div align="center">
-  <img src="docs/images/diagnostica-2.2.1.webp" alt="Real Android OBD diagnostics screen, version 2.2.1" width="280">
-  <p><em>Diagnostica OBD · schermata reale v2.2.1, ritagliata per privacy / real earlier-version screenshot, cropped for privacy</em></p>
+  <img src="docs/images/diagnostica-2.2.57.png" alt="Diagnostica OBD 2.2.57 · Scheda Errori in tema scuro con codice di esempio P0401" width="360">
+  <p><em>Diagnostica OBD 2.2.57 · Anteprima con dati di esempio / Preview with sample data (P0401)</em></p>
 </div>
 
 ### Android Auto 2.2.53 · Colori / Colours
