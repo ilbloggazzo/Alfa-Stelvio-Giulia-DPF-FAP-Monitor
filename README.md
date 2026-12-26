@@ -125,9 +125,9 @@ First-party usage analytics use a random pseudonymous identifier to count instal
 
 ### Android Auto 2.2.53 · Colori / Colours
 
-**Stelvio Blu Misano · Giulia Rosso Alfa**
+**Giulia Rosso Alfa · Stelvio Blu Misano**
 
-![Anteprima Android Auto con Stelvio Blu Misano e Giulia Rosso Alfa](docs/images/Android-Auto-Blu-Misano-Rosso-Alfa.png)
+![Anteprima Android Auto con Giulia Rosso Alfa e Stelvio Blu Misano](docs/images/Android-Auto-Rosso-Alfa-Blu-Misano.png)
 
 *Anteprima con dati di esempio / Preview with sample readings*
 
