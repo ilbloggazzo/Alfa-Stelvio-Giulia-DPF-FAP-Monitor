@@ -14,7 +14,7 @@ public class Smoke {
     check(Double.isNaN(Decoder.read("623807000010","22380B",2,1,0)));
     check(Decoder.read("6218DE3E80","2218DE",2,.02,-40)==280);
     Regen r=new Regen();check(r.update(0,0).equals("pending"));check(r.update(0,1).equals("idle"));check(r.update(5,2).equals("pending"));check(r.update(10,3).equals("start"));check(r.update(0,4).equals("pending"));check(r.update(0,5).equals("end"));
-    r.gap();r.update(30,0);check(r.update(40,1).equals("detected"));check(r.update(Double.NaN,2).equals("unknown"));r.update(0,3);check(r.update(0,4).equals("idle"));
+    r.gap();r.update(30,0);check(r.update(40,1).equals("detected"));check(r.update(Double.NaN,2).equals("unknown"));check(r.confirmed==1);r.gap();r.update(0,3);check(r.update(0,4).equals("idle"));
     DpfReady d=new DpfReady();check(!d.accept(Double.NaN,60));check(!d.accept(0,Double.NaN));check(!d.accept(-1,60));check(!d.accept(0,-1));check(d.accept(0,60));check(!d.accept(5,61));check(new DpfReady().accept(20,0));
     check(CarReading.fresh(true,true,1000,35999));
     check(!CarReading.fresh(true,true,1000,36000));

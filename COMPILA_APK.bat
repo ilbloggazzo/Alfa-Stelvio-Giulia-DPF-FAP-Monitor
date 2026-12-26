@@ -6,6 +6,6 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
-echo APK pronto in questa cartella: Stelvio_Giulia_DPF_FAP_Monitor_2.2.53.apk
-explorer.exe /select,"%~dp0Stelvio_Giulia_DPF_FAP_Monitor_2.2.53.apk"
+echo APK pronto in questa cartella: Stelvio_Giulia_DPF_FAP_Monitor_2.2.57.apk
+explorer.exe /select,"%~dp0Stelvio_Giulia_DPF_FAP_Monitor_2.2.57.apk"
 pause

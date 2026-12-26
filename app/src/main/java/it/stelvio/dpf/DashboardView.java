@@ -16,6 +16,7 @@ public final class DashboardView extends View {
         MOTOR=R.drawable.ic_nav_motor, BAT=R.drawable.ic_battery_outline, DROP=R.drawable.ic_adblue,
         OIL=R.drawable.aa_oil, ALERT=R.drawable.ic_nav_error, LINK=R.drawable.ic_settings_link,
         GEAR=R.drawable.ic_nav_settings;
+    private static final int[] HOME_PICS={FILTER,GAUGE,TEMP,GAUGE,CLOCK,FILTER,OIL,MOTOR,TEMP,BAT,OIL};
     private static final int[] NAV={FILTER,CHART,MOTOR,ALERT,GEAR};
     private static final int[][] PICS={{FILTER,GAUGE,TEMP,GAUGE,CLOCK,FILTER},
         {FILTER,CHART,CLOCK,GAUGE,TEMP,CLOCK},{OIL,BAT,DROP,MOTOR,TEMP,BAT},
@@ -79,7 +80,7 @@ public final class DashboardView extends View {
     private final Runnable redraw=()->{if(running)refresh();};
     private final Runnable expire=()->{if(running)refresh();};
     private final SharedPreferences.OnSharedPreferenceChangeListener observer=(store,key)->{
-        if(running && ("model".equals(key)||AlfaTheme.key(store).equals(key)||"connected".equals(key)||"updated".equals(key)||"aa_first_miss".equals(key)
+        if(running && (AppLanguage.KEY.equals(key)||HomeTiles.key(true).equals(key)||HomeTiles.key(false).equals(key)||"oil_read".equals(key)||"model".equals(key)||AlfaTheme.key(store).equals(key)||"connected".equals(key)||"updated".equals(key)||"aa_first_miss".equals(key)
                 ||"soc_time".equals(key)||"metrics_updated".equals(key)||"pressure_updated".equals(key)
                 ||"km_time".equals(key)||"clog_updated".equals(key))){
             timer.removeCallbacks(redraw);timer.postDelayed(redraw,80L);
@@ -137,8 +138,13 @@ public final class DashboardView extends View {
             String label=lang("Ultimi dati","Last readings");
             cells[0][1]=prior.clog;cells[1][1]=label;cells[2][1]=prior.temp;
             cells[3][1]=prior.pressure;cells[4][1]=prior.distance;cells[5][1]=prior.progress;
-            for(String[] cell:cells)cell[2]=label;
-            cells[1][2]=lang("In attesa","Waiting");
+            for(int j=0;j<6;j++)cells[j][2]=label;
+            cells[1][2]=prior.state==CarDashboard.State.REGEN?prior.duration:lang("In attesa","Waiting");
+        }
+        if(index==0){
+            if(engineHeld)for(int j:new int[]{6,7,8,9,10})
+                if(!cells[j][1].startsWith("—")&&!cells[j][1].equals(lang("Disattivato","Off")))cells[j][2]=lang("Ultimi dati","Last readings");
+            cells=HomeTiles.arrange(cells,HomeTiles.load(snapshot,readings.oilEnabled),!held&&d.state==CarDashboard.State.REGEN);
         }
         StringBuilder desc=new StringBuilder(names[index]);
         if(index==0)desc.append(", ").append(model).append(", ").append(blueLabel).append(" ").append(blueText).append(", ").append(batteryLabel).append(" ").append(batteryText);
@@ -259,7 +265,7 @@ public final class DashboardView extends View {
             boolean audio=prefs.getBoolean("priority_audio",true),vib=prefs.getBoolean("priority_vibration",true);
             return new String[][]{
                 {lang("Connessione OBD","OBD link"),AdapterConfig.classic(mode)?"Bluetooth":AdapterConfig.wifi(mode)?"Wi-Fi":"BLE",linked?lang("Collegato","Connected"):lang("Non collegato","Disconnected")},
-                {lang("Avvisi prioritari","Priority alerts"),audio||vib?lang("Attivi","On"):off,audio&&vib?lang("Audio e vibrazione","Audio and vibration"):audio?"Audio":vib?lang("Vibrazione","Vibration"):phone},
+                {lang("Avvisi prioritari","Priority alerts"),audio||vib?lang("Attivi","On"):off,audio&&vib?lang("Audio e vibrazione","Audio and vibration"):audio?tr("Audio"):vib?lang("Vibrazione","Vibration"):phone},
                 {"Oil Monitor",oil?lang("Sperimentale","Experimental"):off,phone},
                 {lang("Frequenza lettura","Reading rate"),tr(PollSchedule.profile(PollSchedule.values(all))),phone},
                 {lang("Tema","Theme"),AlfaTheme.names[Math.max(0,finishIndex)],lang("Interfaccia notturna","Night interface")},
@@ -267,13 +273,18 @@ public final class DashboardView extends View {
         }
         return new String[][]{
             {lang("Intasamento FAP","DPF soot load"),d.clog,lang("Dato ECU","ECU reading")},
-            {lang("Stato rigenerazione","Regeneration"),normal?lang("Inattiva","Inactive"):regen?lang("Possibile ciclo","Possible cycle"):shortStatus(d),regen?d.duration:normal?lang("Monitoraggio attivo","Monitoring active"):lang("Monitoraggio FAP","DPF monitoring")},
+            {lang("Stato rigenerazione","Regeneration"),normal?lang("Inattiva","Inactive"):regen?tr("In corso"):shortStatus(d),regen?tr("Tempo trascorso")+"  "+d.duration:normal?lang("Monitoraggio attivo","Monitoring active"):lang("Monitoraggio FAP","DPF monitoring")},
             {lang("Temperatura FAP","DPF temperature"),d.temp,lang("Temperatura rilevata","Temperature reading")},
             {lang("Pressione differenziale","Differential pressure"),d.pressure,lang("Filtro antiparticolato","Particulate filter")},
             {lang("Ultima rigenerazione","Last regeneration"),d.distance,lang("Distanza dall’ultimo ciclo","Since last cycle")},
-            {lang("Avanzamento ciclo","Cycle progress"),d.progress,normal?lang("Nessun ciclo in corso","No cycle detected"):lang("Avanzamento ECU","ECU progress")}};
+            {lang("Avanzamento ciclo","Cycle progress"),d.progress,normal?lang("Nessun ciclo in corso","No cycle detected"):lang("Avanzamento ECU","ECU progress")},
+            {tr("Pressione olio"),oil?readings.pressure:off,tr("Oil Monitor · sperimentale")},
+            {tr("Regime motore"),readings.extraEnabled?readings.rpm:off,readings.extraEnabled?tr("Sensore aggiuntivo"):phone},
+            {tr("Liquido refrigerante"),readings.extraEnabled?readings.coolant:off,readings.extraEnabled?tr("Sensore aggiuntivo"):phone},
+            {tr("Tensione OBD"),readings.volts,tr("Alimentazione lettore")},
+            {tr("Livello olio ECU"),oil?readings.level:off,tr("Oil Monitor · sperimentale")}};
     }
-    private static String fmt(String pattern,Object... args){return String.format(java.util.Locale.ITALY,pattern,args);}
+    private String fmt(String pattern,Object... args){return String.format(AppLanguage.locale(prefs),pattern,args);}
     private void box(Canvas c,float x,float y,float w,float h,float r,int color){
         if(w<=0||h<=0)return;
         brush.setColor(color);c.drawRoundRect(x,y,x+w,y+h,r,r,brush);
@@ -306,15 +317,31 @@ public final class DashboardView extends View {
         float cw=(w-22*u)/2,ch=(h-156*u)/3;
         for(int i=0;i<6;i++){
             float x=7*u+i%2*(cw+8*u),y=84*u+i/2*(ch+6*u),l=x+61*u,room=cw-74*u;
-            float edge=i==0?1.8f*u:u;
-            box(c,x,y,cw,ch,15*u,i==0?palette.border:0xff41454e);
-            box(c,x+edge,y+edge,cw-2*edge,ch-2*edge,14*u,0xff000000);
-            icon(c,PICS[tab][i],x+31*u,y+.48f*ch,36*u,i==0?palette.accent:WHITE);
             String[] row=data[i];
-            boolean meter=tab==0&&(i==0||i==5);
-            int color=row[1].startsWith("—")?MUTED:tab==2&&i==2?BLUE:((tab==0&&i==1&&row[1].equals(lang("Inattiva","Inactive")))||
+            int id=tab==0?Integer.parseInt(row[3]):i;
+            boolean cycle=tab==0&&"1".equals(row[4]);
+            boolean hot=cycle&&(id==HomeTiles.STATE||id==HomeTiles.PROGRESS);
+            boolean highlight=!cycle&&i==0;
+            boolean meter=tab==0&&id==HomeTiles.CLOG;
+            boolean big=tab==0&&id==HomeTiles.PROGRESS&&Double.isFinite(number(row[1]));
+            int orange=0xffff963e;
+            float edge=hot?2*u:highlight?1.8f*u:u;
+            box(c,x,y,cw,ch,15*u,hot?orange:highlight?palette.border:0xff41454e);
+            box(c,x+edge,y+edge,cw-2*edge,ch-2*edge,14*u,hot?0xff211207:0xff000000);
+            icon(c,tab==0?HOME_PICS[id]:PICS[tab][i],x+31*u,y+.48f*ch,36*u,hot?orange:highlight?palette.accent:WHITE);
+            int color=row[1].startsWith("—")?MUTED:hot?orange:tab==2&&i==2?BLUE:((tab==0&&id==HomeTiles.STATE&&row[1].equals(lang("Inattiva","Inactive")))||
               (tab==3&&i==5&&row[1].equals(lang("Connessa","Connected")))||(tab==4&&i==1&&row[1].equals(lang("Attivi","On"))))?GREEN:WHITE;
             label(c,row[0],l,y+.207f*ch,18*u,room,WHITE,true);
+            if(big){
+                boolean stale=row[2].equals(tr("Ultimi dati"));
+                float width=room-9*u,top=y+ch*.75f;
+                double amount=Math.max(0,Math.min(100,number(row[1])));
+                label(c,row[1],l,y+ch*.51f,34*u,stale?room*.56f:room,color,true);
+                if(stale)label(c,row[2],l+room*.59f,y+ch*.51f,14*u,room*.4f,MUTED,false);
+                box(c,l,top,width,13*u,6.5f*u,hot?0xff56321d:0xff30343c);
+                box(c,l,top,width*(float)amount/100,13*u,6.5f*u,hot?orange:stale?MUTED:palette.accent);
+                continue;
+            }
             if(tab==1&&i==1&&hist[0]>0){
                 float max=1;int n=0;
                 for(float k:hist)if(k>0){max=Math.max(k,max);n++;}
